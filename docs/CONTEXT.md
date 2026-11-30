@@ -122,5 +122,9 @@ Baseline técnica: [`docs/stack.md`](stack.md).
 **Onde estamos:** aponte para o board — GitHub Issues com label `historia`.
 **O que está em construção:** backlog convertido em 16 histórias, ainda em rascunho em
 `docs/especificacoes/_rascunho-preator/` (vieram do preator; viram issues ou EFs).
-**O que está quebrado e conhecido:** os testes usam dublês de banco, Valkey e storage — o gate não
-pega migration que não aplica.
+**O que está quebrado e conhecido:**
+
+- os testes usam dublês de banco, Valkey e storage — o gate não pega migration que não aplica;
+- o `docker-compose.yml` de dev **não sobe numa máquina nova**: `minio/minio` e `minio/mc` saíram do
+  Docker Hub (e do quay.io). Quem já tem a imagem em cache não percebe; a etapa `dev-do-zero`
+  reprova até o storage de dev ser trocado (o leilaodeumminuto foi para o Garage).

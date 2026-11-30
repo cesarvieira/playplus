@@ -27,8 +27,12 @@ lint_arquivos = { regex = '^(apps|packages)/[^/]+/.*\.(ts|mts|js|mjs|vue)$', sem
 fontes = { regex = '^(apps|packages)/[^/]+/.*\.(ts|vue)$', sem_removidos = true }
 # Pacotes Node (tsc). O `nuxt typecheck` dos fronts é lento e fica no pre-push.
 fontes_node = '^(apps/api|packages/(shared|worker))/'
+# O lado de trás e o que ele consome: o que vai para as imagens da api e do worker.
+back = '^(apps/api|packages/(shared|worker))/|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|tsconfig\.base\.json)$'
 # Os dois fronts e o que eles consomem.
 fronts = '^apps/(web|admin)/|^packages/shared/|^(package\.json|pnpm-lock\.yaml)$'
+# O que decide se o ambiente sobe do zero: compose, env, migrations, subida da api e do worker.
+dev = '^(docker-compose\.yml|\.env\.example|scripts/(dev-do-zero\.sh|compose\.zero\.yml))$|^apps/api/(drizzle|src/(config|infra|server\.ts))|^packages/worker/src/(config|infra|index\.ts)|^(package\.json|pnpm-lock\.yaml)$'
 # O que muda o schema do banco ou como ele é migrado/semeado.
 migrations = '^apps/api/(drizzle|src/infra/database)/|^scripts/upgrade-com-dado\.sh$'
 # Do prettier neste repositório: ts/vue/css são do eslint (.prettierignore, .lintstagedrc.json).
@@ -63,6 +67,20 @@ dica    = "pnpm exec lint-staged"
 [pre_push]
 base           = "main"
 intermediarios = "historia/*"
+
+# A guarda do commit de novo, no range inteiro: `git commit --no-verify`, merge e rebase passam
+# por fora do pre-commit. Barata (segundos) e a mais grave — segredo que sai da máquina não volta.
+[[pre_push.etapa]]
+id       = "segredos"
+trilha   = "guarda"
+embutida = "segredos"           # gitleaks no range do push, com .gitleaks.toml; fail-closed
+dica     = "gitleaks git --log-opts=<range>"
+
+[[pre_push.etapa]]
+id       = "marcadores"
+trilha   = "guarda"
+embutida = "marcadores"         # marcador de pendência em linha adicionada no range
+dica     = "remova o marcador da linha adicionada"
 
 # Dependências do workspace antes de quem as lê. O postinstall de web e admin roda `nuxt
 # prepare`, então .nuxt/ (tsconfig e tipos gerados) nasce aqui também numa worktree nova.
@@ -124,7 +142,7 @@ dica    = "pnpm typecheck"
 [[pre_push.etapa]]
 id      = "build-back"
 trilha  = "build"
-quando  = "codigo"
+quando  = "back"
 depende = ["dependencias"]
 comando = ["pnpm", "exec", "turbo", "run", "build", "--filter=@playplus/shared", "--filter=@playplus/api", "--filter=@playplus/worker"]
 fp      = ["apps/api", "packages", "package.json", "pnpm-lock.yaml", "turbo.json", "tsconfig.base.json"]
@@ -153,6 +171,21 @@ exclusiva = true
 comando   = ["pnpm", "exec", "turbo", "run", "build", "--filter=@playplus/web", "--filter=@playplus/admin"]
 fp        = ["apps/web", "apps/admin", "packages/shared", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.base.json"]
 dica      = "pnpm exec turbo run build --filter=@playplus/web --filter=@playplus/admin"
+
+# Ambiente do zero: volumes vazios → migrations → seed → api /health 200 → worker conectado →
+# derruba tudo. Projeto compose próprio e portas livres: não colide com o dev no ar nem toca os
+# volumes dele. Só no modo completo: precisa de Docker, .env e FFmpeg.
+# ⚠️ Reprova enquanto o docker-compose.yml usar minio/minio: a imagem saiu do Docker Hub.
+[[pre_push.etapa]]
+id               = "dev-do-zero"
+trilha           = "banco"
+quando           = "dev"
+comando          = ["bash", "scripts/dev-do-zero.sh"]
+fp               = ["docker-compose.yml", ".env.example", "scripts/dev-do-zero.sh", "scripts/compose.zero.yml", "apps/api", "packages/worker", "packages/shared", "package.json", "pnpm-lock.yaml"]
+somente_completo = true
+exclusiva        = "docker"
+motivo           = { 1 = "o ambiente não sobe do zero — veja qual passo falhou", 2 = "ambiente: sem Docker ou sem .env", outro = "o compose não subiu (imagem indisponível?) — veja a saída" }
+dica             = "bash scripts/dev-do-zero.sh   (precisa de Docker, .env e FFmpeg)"
 
 # Banco COM DADO do commit-base → migrations do HEAD → nenhuma tabela perde linhas. Postgres
 # descartável em contêiner próprio (o banco de dev nunca é tocado). Só no modo completo (gate

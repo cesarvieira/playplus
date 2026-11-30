@@ -58,5 +58,11 @@ Não há guia de migração do preator — é uma adoção nova.
   `upgrade-com-dado` (`somente_completo`, `scripts/upgrade-com-dado.sh`): Postgres descartável em
   contêiner próprio, schema e seed do commit-base, migrations do HEAD, nenhuma tabela pode perder
   linhas. Diferente do preator, não usa o banco de dev do `.env`.
+- O pre-push repete `segredos` e `marcadores` no range (o `--no-verify` do commit passa por fora
+  do pre-commit), e o `build-back` só roda quando api, shared ou worker mudam.
+- Nova etapa `dev-do-zero` (`somente_completo`, `scripts/dev-do-zero.sh`): infra do compose em
+  projeto próprio e portas livres, migrations e seed num banco vazio, api `/health` 200 e worker
+  conectado. Ao ser escrita ela expôs que `minio/minio` saiu do Docker Hub: até o storage de dev ser
+  trocado, a prova completa reprova nessa etapa.
 - Ficou para depois: testes com Postgres real e um seed com conteúdo (hoje só o admin), sem o qual
   o upgrade prova `users` com dado e as outras tabelas apenas como "continuam lá".
