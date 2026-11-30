@@ -1,0 +1,213 @@
+# ============================================================================
+# forja-hooks.toml — O QUE o pre-commit, o pre-push e o gate da tarefa do Play+ rodam.
+#
+# COMO as etapas rodam (trilhas em paralelo, carimbo compartilhado entre worktrees, quadro,
+# veredito) é do motor da forja: forja/esteira/ferramentas/hooks/README.md.
+#
+# Princípio: o commit CORRIGE, o push CONFERE.
+#   pre-commit → guarda (segredo, marcador) + lint-staged, que corrige e estagia;
+#   pre-push   → a prova completa do repositório (lint, tipos, build, testes, knip) mais a
+#                formatação dos .json/.md/.yml do range;
+#   gate       → a prova leve de cada tarefa do /forja, antes do merge na branch da história.
+#
+# Substitui os hooks próprios da era preator (.githooks/pre-commit e pre-push escritos à mão):
+# typecheck, test e knip saíram do commit e ficaram só no push.
+# ============================================================================
+versao = 1
+forja  = ">=5.2,<6"      # versões da forja que este projeto aceita; fora dela, o hook bloqueia
+
+[escopo]                        # nome → regex sobre os caminhos que mudaram
+# Código TS/JS/Vue e a base do monorepo (configs e lock na raiz).
+codigo = '^(apps|packages|scripts|infra)/|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|knip\.json|tsconfig[^/]*\.json|eslint[^/]*\.mjs|vitest\.shared[^/]*\.ts|\.nvmrc|\.npmrc)$'
+# O que o lint-staged formata/linta (.lintstagedrc.json), fora o submódulo da forja.
+lint_staged = '^(?!forja/).*\.(ts|tsx|mjs|cjs|vue|css|json|md|yml|yaml)$'
+# Fontes que o eslint de cada pacote lê, sem os apagados.
+lint_arquivos = { regex = '^(apps|packages)/[^/]+/.*\.(ts|mts|js|mjs|vue)$', sem_removidos = true }
+# Fontes que alimentam o `vitest related` (mudança no shared pode quebrar teste da api).
+fontes = { regex = '^(apps|packages)/[^/]+/.*\.(ts|vue)$', sem_removidos = true }
+# Pacotes Node (tsc). O `nuxt typecheck` dos fronts é lento e fica no pre-push.
+fontes_node = '^(apps/api|packages/(shared|worker))/'
+# Os dois fronts e o que eles consomem.
+fronts = '^apps/(web|admin)/|^packages/shared/|^(package\.json|pnpm-lock\.yaml)$'
+# Do prettier neste repositório: ts/vue/css são do eslint (.prettierignore, .lintstagedrc.json).
+formatavel = { regex = '^(?!forja/|docs/especificacoes/_rascunho-preator/).*\.(json|md|ya?ml)$', sem_removidos = true }
+
+
+# ── pre-commit: o que está staged ─────────────────────────────────────────
+[[pre_commit.etapa]]
+id       = "segredos"
+trilha   = "guarda"
+embutida = "segredos"           # gitleaks --staged, com .gitleaks.toml; fail-closed
+dica     = "gitleaks git --staged"
+
+[[pre_commit.etapa]]
+id       = "marcadores"
+trilha   = "guarda"
+embutida = "marcadores"         # marcador de pendência em LINHA ADICIONADA
+dica     = "remova o marcador da linha adicionada"
+
+# eslint --fix e prettier --write nos staged (.lintstagedrc.json): corrige e estagia.
+[[pre_commit.etapa]]
+id      = "lint-staged"
+trilha  = "qualidade"
+quando  = "lint_staged"
+escreve = true
+comando = ["pnpm", "exec", "lint-staged"]
+fp      = ["apps", "packages", "scripts", ".lintstagedrc.json", "eslint.config.mjs", "eslint.shared.mjs", "eslint.shared.nuxt.mjs", "eslint.shared.rules.mjs", ".prettierrc", ".prettierignore"]
+dica    = "pnpm exec lint-staged"
+
+
+# ── pre-push: o range a enviar ────────────────────────────────────────────
+[pre_push]
+base           = "main"
+intermediarios = "historia/*"
+
+# Dependências do workspace antes de quem as lê. O postinstall de web e admin roda `nuxt
+# prepare`, então .nuxt/ (tsconfig e tipos gerados) nasce aqui também numa worktree nova.
+[[pre_push.etapa]]
+id      = "dependencias"
+trilha  = "preparo"
+preparo = true
+quando  = "codigo"
+comando = ["pnpm", "install", "--frozen-lockfile", "--prefer-offline"]
+fp      = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "apps/api/package.json", "apps/web/package.json", "apps/admin/package.json", "packages/shared/package.json", "packages/worker/package.json"]
+dica    = "pnpm install --frozen-lockfile"
+
+# Formatação só do RANGE: o legado (docs, .github) nunca passou pelo prettier, e gatear o
+# repositório inteiro travaria qualquer push. O que ENTRA no range precisa estar limpo.
+[[pre_push.etapa]]
+id      = "formatacao"
+trilha  = "qualidade"
+quando  = "formatavel"
+depende = ["dependencias"]
+comando = ["node", "scripts/por-pacote.mjs", "prettier-check", "{lista:formatavel}"]
+fp      = ["{arquivos:formatavel}", "scripts/por-pacote.mjs", ".prettierrc", ".prettierignore"]
+motivo  = { 1 = "arquivo do range fora do padrão do prettier", outro = "o prettier não conseguiu rodar — confira o ambiente" }
+dica    = "node scripts/por-pacote.mjs prettier-check <lista>"
+corrige = "pnpm exec prettier --write <arquivos>"
+
+[[pre_push.etapa]]
+id      = "lint"
+trilha  = "qualidade"
+quando  = "codigo"
+depende = ["dependencias"]
+comando = ["pnpm", "lint"]
+fp      = ["apps", "packages", "scripts", "package.json", "pnpm-lock.yaml", "turbo.json", "eslint.config.mjs", "eslint.shared.mjs", "eslint.shared.nuxt.mjs", "eslint.shared.rules.mjs", "tsconfig.base.json"]
+motivo  = { 1 = "erro ou aviso de lint" }
+dica    = "pnpm lint"
+
+# Arquivo, export e dependência sem consumidor.
+[[pre_push.etapa]]
+id      = "knip"
+trilha  = "qualidade"
+quando  = "codigo"
+depende = ["dependencias"]
+comando = ["pnpm", "knip"]
+fp      = ["apps", "packages", "scripts", "infra", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "knip.json", "vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
+motivo  = { 1 = "arquivo, export ou dependência sem consumidor" }
+dica    = "pnpm knip"
+
+# tsc --noEmit de todos os pacotes + nuxt typecheck dos dois fronts (turbo, com cache).
+[[pre_push.etapa]]
+id      = "typecheck"
+trilha  = "tipos"
+quando  = "codigo"
+depende = ["dependencias"]
+comando = ["pnpm", "typecheck"]
+fp      = ["apps", "packages", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.base.json"]
+dica    = "pnpm typecheck"
+
+# Build do lado de trás: `tsc -p tsconfig.build.json` em shared, api e worker — o que vai para
+# a imagem. Erro que só o tsconfig de build pega reprova aqui.
+[[pre_push.etapa]]
+id      = "build-back"
+trilha  = "build"
+quando  = "codigo"
+depende = ["dependencias"]
+comando = ["pnpm", "exec", "turbo", "run", "build", "--filter=@playplus/shared", "--filter=@playplus/api", "--filter=@playplus/worker"]
+fp      = ["apps/api", "packages", "package.json", "pnpm-lock.yaml", "turbo.json", "tsconfig.base.json"]
+dica    = "pnpm exec turbo run build --filter=@playplus/api --filter=@playplus/worker"
+
+# ⚠️ Os testes usam dublês de banco, Valkey e storage (rotas via app.inject): provam fiação de
+# HTTP, não migration que aplica. Teste com Postgres real é a próxima etapa (docs/CONTEXT.md).
+[[pre_push.etapa]]
+id               = "testes"
+trilha           = "testes"
+quando           = "codigo"
+depende          = ["dependencias"]
+comando          = ["pnpm", "test"]
+fp               = ["apps", "packages", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.base.json", "vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
+minimo_de_testes = 1
+dica             = "pnpm test"
+
+# `nuxt build` de web e admin (SSR + cliente): minutos, então só quando um front ou o shared
+# mudou, e com trava entre worktrees.
+[[pre_push.etapa]]
+id        = "build-fronts"
+trilha    = "build"
+quando    = "fronts"
+depende   = ["dependencias"]
+exclusiva = true
+comando   = ["pnpm", "exec", "turbo", "run", "build", "--filter=@playplus/web", "--filter=@playplus/admin"]
+fp        = ["apps/web", "apps/admin", "packages/shared", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.base.json"]
+dica      = "pnpm exec turbo run build --filter=@playplus/web --filter=@playplus/admin"
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# gate — o portão de cada TAREFA do /forja, antes do merge na branch da história
+# ════════════════════════════════════════════════════════════════════════════
+# A prova LEVE: guarda do diff, lint dos arquivos tocados, tsc dos pacotes Node e os testes que
+# a tarefa alcança. A prova completa é do pre-push, no `git push` da história.
+
+[[gate.etapa]]
+id      = "dependencias"
+trilha  = "preparo"
+preparo = true
+quando  = "codigo"
+comando = ["pnpm", "install", "--frozen-lockfile", "--prefer-offline"]
+fp      = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "apps/api/package.json", "apps/web/package.json", "apps/admin/package.json", "packages/shared/package.json", "packages/worker/package.json"]
+dica    = "pnpm install --frozen-lockfile"
+
+[[gate.etapa]]
+id       = "segredos"
+trilha   = "guarda"
+embutida = "segredos"
+dica     = "gitleaks git --log-opts=<range>"
+
+[[gate.etapa]]
+id       = "marcadores"
+trilha   = "guarda"
+embutida = "marcadores"
+dica     = "remova o marcador da linha adicionada"
+
+# eslint só dos fontes que a tarefa mudou, no config do pacote dono de cada um.
+[[gate.etapa]]
+id      = "lint-arquivos"
+trilha  = "qualidade"
+quando  = "lint_arquivos"
+depende = ["dependencias"]
+comando = ["node", "scripts/por-pacote.mjs", "eslint", "{arquivos:lint_arquivos}"]
+fp      = ["{arquivos:lint_arquivos}", "scripts/por-pacote.mjs", "eslint.shared.mjs", "eslint.shared.nuxt.mjs", "eslint.shared.rules.mjs", "package.json", "pnpm-lock.yaml"]
+motivo  = { 1 = "erro ou aviso de lint" }
+dica    = "node scripts/por-pacote.mjs eslint <arquivos>"
+
+# tsc dos pacotes Node (turbo, com cache). O `nuxt typecheck` dos fronts fica no pre-push.
+[[gate.etapa]]
+id      = "typecheck-node"
+trilha  = "tipos"
+quando  = "fontes_node"
+depende = ["dependencias"]
+comando = ["pnpm", "exec", "turbo", "run", "typecheck", "--filter=@playplus/api", "--filter=@playplus/shared", "--filter=@playplus/worker"]
+fp      = ["apps/api", "packages", "package.json", "pnpm-lock.yaml", "turbo.json", "tsconfig.base.json"]
+dica    = "pnpm exec turbo run typecheck --filter=@playplus/api --filter=@playplus/worker"
+
+# Testes que importam (direta ou indiretamente) os arquivos que a tarefa mudou, em todo pacote.
+[[gate.etapa]]
+id      = "testes-relacionados"
+trilha  = "testes"
+quando  = "fontes"
+depende = ["dependencias"]
+comando = ["node", "scripts/por-pacote.mjs", "vitest-related", "{arquivos:fontes}"]
+fp      = ["apps", "packages", "scripts/por-pacote.mjs", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.base.json", "vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
+motivo  = { 1 = "teste vermelho nos arquivos relacionados" }
+dica    = "node scripts/por-pacote.mjs vitest-related <arquivos>"

@@ -27,7 +27,7 @@
     "typecheck": "turbo run typecheck",
     "knip": "turbo run knip:run",
     "knip:run": "knip",
-    "prepare": "node scripts/ativar-githooks.mjs || exit 0",
+    "prepare": "node scripts/preparar-repo.mjs || exit 0",
     "format": "prettier --write \"**/*.{json,md,yml,yaml}\"",
     "format:check": "prettier --check \"**/*.{json,md,yml,yaml}\"",
     "pre-commit": "bash .githooks/pre-commit",

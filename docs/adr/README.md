@@ -12,5 +12,6 @@ Registro de decisões arquiteturais do Play+. Numeração sequencial.
 | [ADR-006](./adr-auth-ssr-m2m.md)                                  | Autenticação SSR + M2M com token rotation   | Aceito |
 | [ADR-007](./ADR-007-media-private-origin-signed-token.md)         | Origin privado + token assinado na borda    | Aceito |
 | [ADR-008](./ADR-008-desacoplamento-pacotes-externos.md)           | Desacoplamento de pacotes externos          | Aceito |
+| [ADR-009](./ADR-009-adocao-da-forja.md)                           | Troca do preator pela forja 5.2             | Aceito |
 
 Baseline já decidida em [stack.md](../stack.md) — não duplicar em ADR.

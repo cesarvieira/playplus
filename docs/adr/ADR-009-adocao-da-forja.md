@@ -1,0 +1,58 @@
+# ADR-009: Troca do preator pela forja 5.2, no layout padrão
+
+**Data:** 2026-11-28
+**Status:** Aceito
+
+## Contexto
+
+O Play+ adotou o **preator 2.3.0** (submódulo `cesarvieira/preator`) como fábrica de
+desenvolvimento assistido por IA: overlay `.preator/`, contrato `preator-perfil.sh` com os comandos
+de build e teste, hooks `.githooks/pre-commit` e `pre-push` escritos à mão e os comandos
+`/entregar` e `/revisar`.
+
+O preator é um ramo que parou na 2.3.0. A **forja** (`siser-prosis/forja`), da mesma origem, seguiu
+até a 5.2 e é a fábrica dos outros projetos do mantenedor (epros-erp, controlepostal, kinto,
+leilaodeumminuto). Entre as duas o contrato mudou:
+
+- o perfil deixou de dizer **o que provar** e passou a dizer só **onde ficam as coisas** (2.5);
+- o que provar virou `forja-hooks.toml`, lido por um motor único no pre-commit, no pre-push, no
+  gate da tarefa e no gate mestre (2.5);
+- as tarefas passaram a um DAG local, e o modo padrão é serial (3.0 e 4.0);
+- a fábrica deixou de ter pasta própria no projeto: cada coisa mora onde o repositório já guarda
+  aquele tipo de coisa (5.0). `OVERLAY=".forja"` ficou como legado.
+
+Não há guia de migração do preator — é uma adoção nova.
+
+## Decisão
+
+1. **Submódulo `forja/`** em `git@github.com:siser-prosis/forja.git`, fixado na **5.2.1**;
+   `forja-hooks.toml` aceita `>=5.2,<6`.
+2. **Layout padrão 5.x, sem `OVERLAY`:** `docs/CONTEXT.md`, `docs/adr/` (os ADRs continuam aqui),
+   `docs/especificacoes/`, `docs/processos/{EQUIPE.md,playbooks/}`, `.agents/skills/{formato,negocio}`,
+   `.tmp/` como workspace da máquina.
+3. **Hooks = cópias do `githook.modelo.sh`**, que só chamam o motor e bloqueiam se a forja, o
+   Python ≥ 3.11 ou o gitleaks faltarem. Princípio: o commit corrige (segredos, marcadores,
+   lint-staged), o push confere (formatação do range, lint, typecheck, build do back e dos fronts,
+   testes com `minimo_de_testes = 1`, knip). Typecheck, test e knip **saíram do pre-commit**.
+4. **`AGENTS.md` vira roteador.** O conteúdo de domínio que estava nele foi dividido entre
+   `docs/CONTEXT.md` (invariantes, stack, escopo) e a skill `formato` (convenções de código).
+5. **Comandos** `/forja`, `/revisar` e `/limpar` para Claude, Cursor e Antigravity
+   (`forja/adocao/ativar-agente.sh`). As skills antigas de `.agents/skills/*-agent` e
+   `.agents/workflows/` saem — a forja traz os papéis em `forja/equipe/`.
+6. **`scripts/preparar-repo.mjs`** no `prepare` substitui `scripts/ativar-githooks.mjs`: além de
+   apontar `core.hooksPath`, baixa o submódulo se faltar.
+7. **`.gitleaks.toml`** único para hook e CI, com allowlist estreita (fixtures da forja, marcador
+   `at-least-32` dos segredos falsos de teste).
+
+## Consequências
+
+- Pré-requisitos locais novos: Python ≥ 3.11, gitleaks 8.x, `core.longpaths` no Windows
+  (README § Pré-requisitos).
+- O commit fica mais rápido; um erro de tipo ou teste vermelho só aparece no `git push`.
+- `.prova-pre-push.json`, `.prova-comportamento.json` e `.revisao-de-diff.json` são carimbos locais,
+  no `.gitignore`.
+- O CI (`.github/workflows/ci.yml`) continua sem o submódulo: roda lint, typecheck, test e knip.
+- As 16 histórias convertidas no preator estão em `docs/especificacoes/_rascunho-preator/` até
+  virarem issues `historia` ou EFs.
+- Ficou para depois: etapa `somente_completo` de upgrade com dado (migrate + seed + contagem), que
+  o perfil do preator declarava, e testes com Postgres real.

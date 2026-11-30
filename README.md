@@ -61,11 +61,23 @@ Um projeto pessoal, feito com cuidado.
 
 Confirme com `ffmpeg -version` antes de subir o worker. Caminho customizado: `FFMPEG_PATH` no `.env` (opcional; default `ffmpeg` no PATH).
 
+Para os hooks de git (motor da [forja](forja/README.md), submódulo em `forja/`):
+
+- **Python ≥ 3.11** executável de verdade — no Windows, desligue o stub da Microsoft Store em _Aliases de execução de aplicativo_
+- **[gitleaks](https://github.com/gitleaks/gitleaks) 8.x** no PATH (`scoop install gitleaks`)
+- No Windows: `git config --global core.longpaths true`
+
+Sem eles o `pre-commit` e o `pre-push` **bloqueiam** com a instrução — portão que se desliga sozinho não é portão.
+
 ### 1. Instalar dependências
 
 ```bash
+git clone --recurse-submodules <url-do-repo>   # ou, depois de um clone comum:
+git submodule update --init forja
 pnpm install
 ```
+
+O `pnpm install` também baixa o submódulo `forja/` se faltar e aponta `core.hooksPath` para `.githooks` (`scripts/preparar-repo.mjs`). O que cada hook prova está em [`forja-hooks.toml`](forja-hooks.toml).
 
 ### 2. Configurar variáveis de ambiente
 

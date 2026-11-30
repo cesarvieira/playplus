@@ -1,0 +1,38 @@
+# Gitleaks — UM arquivo para o hook (pre-commit, pre-push e gate) e para o CI.
+# https://github.com/gitleaks/gitleaks
+#
+# A etapa embutida `segredos` da forja usa este arquivo sozinha. Para a árvore inteira, que o hook
+# não olha (ele vê só o que está staged ou no range):
+#   gitleaks dir . --config .gitleaks.toml
+#
+# Falso positivo entra aqui por CAMINHO ou LINHA EXATA, com o porquê — nunca por pasta larga e
+# nunca com --no-verify, que apaga o portão em vez do problema.
+title = "playplus"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+# Fixtures PROPOSITALMENTE vazadas da própria forja (submódulo forja/), que existem para testar o
+# scanner dela. Caminho estreito: segredo de verdade em qualquer outro lugar de forja/ reprova.
+description = "fixtures de teste do scanner da forja"
+paths = [
+  '''(^|/)forja/esteira/ferramentas/seguranca/fixture-''',
+]
+
+[[allowlists]]
+# Segredos FALSOS das suítes da api: todo valor de teste deste repositório leva "at-least-32" no
+# texto (o schema exige >= 32 caracteres), e é por esse marcador — não pela pasta tests/ — que
+# eles passam. Um segredo real colado num teste continua reprovando.
+description = "segredos falsos de teste (marcador at-least-32)"
+regexTarget = "secret"
+regexes = [
+  '''at-least-32''',
+]
+
+[[allowlists]]
+# Token de mídia fictício (payload base64 + assinatura "sig") do teste do util do web.
+description = "token de mídia fictício do teste do web"
+paths = [
+  '''^apps/web/app/utils/tests/media-token\.spec\.ts$''',
+]

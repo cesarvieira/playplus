@@ -5,7 +5,8 @@
       "vitest": {
         "config": ["vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
       },
-      "ignore": ["infra/media-gate/**", "preator/**"]
+      "ignore": ["infra/media-gate/**", "forja/**"],
+      "entry": ["scripts/por-pacote.mjs"]
     },
     "apps/api": {
       "entry": ["src/index.ts"],
