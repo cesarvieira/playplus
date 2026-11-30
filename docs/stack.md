@@ -39,10 +39,10 @@ Mantido BullMQ pela maturidade e observabilidade.
 
 ## Storage
 
-| Ambiente        | Serviço                     | Motivo                                                  |
-| --------------- | --------------------------- | ------------------------------------------------------- |
-| Desenvolvimento | MinIO (self-hosted, Docker) | Sem custo, sem dependência externa, API S3-compatible   |
-| Produção        | Cloudflare R2               | Egress gratuito, integra com CDN Cloudflare nativamente |
+| Ambiente        | Serviço                  | Motivo                                                  |
+| --------------- | ------------------------ | ------------------------------------------------------- |
+| Desenvolvimento | Garage (Docker, ADR-010) | Sem custo, sem dependência externa, API S3-compatible   |
+| Produção        | Cloudflare R2            | Egress gratuito, integra com CDN Cloudflare nativamente |
 
 Ambos expõem a mesma API S3-compatible — nenhuma mudança de código entre ambientes.
 Configuração via variáveis de ambiente: `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`.
@@ -55,7 +55,7 @@ Configuração via variáveis de ambiente: `STORAGE_ENDPOINT`, `STORAGE_BUCKET`,
 
 - Cache dos segmentos `.ts` e `.m3u8` na borda
 - Latência baixa globalmente
-- Em desenvolvimento: nginx local ou acesso direto ao MinIO
+- Em desenvolvimento: Caddy com gate (`forward_auth`) sobre o website mode do Garage
 
 ---
 
@@ -91,11 +91,11 @@ services:
   api        → Fastify
   postgres   → PostgreSQL
   valkey      → Valkey (BullMQ)
-  minio      → MinIO (apenas dev)
+  garage     → Garage (apenas dev; ADR-010)
   worker     → BullMQ worker (FFmpeg jobs)
 ```
 
-Em produção: mesmo Compose sem o serviço MinIO, apontando para R2 via env vars.
+Em produção: mesmo Compose sem o serviço Garage, apontando para R2 via env vars.
 
 Em produção, como o SSR fala com a API pela rede interna do Compose, defina `NUXT_API_INTERNAL_BASE_URL=http://api:3000/v1` (o default `127.0.0.1` só vale quando os apps rodam no host, como em dev).
 
@@ -125,7 +125,7 @@ Integração em três pontos críticos:
 | Backend          | Fastify (TypeScript)            |
 | Banco de dados   | PostgreSQL                      |
 | Job queue        | BullMQ + Valkey                 |
-| Storage (dev)    | MinIO                           |
+| Storage (dev)    | Garage                          |
 | Storage (prod)   | Cloudflare R2                   |
 | CDN              | Cloudflare                      |
 | Transcodificação | FFmpeg                          |

@@ -49,7 +49,7 @@ sudo systemctl status playplus-worker
 
 ### Healthcheck / readiness
 
-No boot o worker valida PostgreSQL, Valkey, MinIO e FFmpeg (`ping*` em `src/index.ts`). Se qualquer dependência falhar, o processo encerra com código 1 — adequado para `Restart=on-failure`.
+No boot o worker valida PostgreSQL, Valkey, o storage (Garage em dev, R2 em prod) e FFmpeg (`ping*` em `src/index.ts`). Se qualquer dependência falhar, o processo encerra com código 1 — adequado para `Restart=on-failure`.
 
 ### Sentry
 

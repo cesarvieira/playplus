@@ -93,7 +93,7 @@ Edite `.env` e defina pelo menos `JWT_SECRET` (≥ 32 caracteres), `M2M_SERVICE_
 
 O refresh token usa `SameSite=None; Secure` — só funciona com **HTTPS** em dev. Necessário para testar o [ADR-006](docs/adr/adr-auth-ssr-m2m.md) localmente.
 
-Neste modo o **Caddy** (container) é o único ponto que termina TLS: escuta em `:443` e faz reverse proxy para os dev servers, que rodam no host bindados em `127.0.0.1` (sem exposição na LAN, alcançados via `host.docker.internal`). Por isso as URLs ficam **sem porta**. O MinIO é servido pelo próprio Caddy em `storage.playplus.localhost`.
+Neste modo o **Caddy** (container) é o único ponto que termina TLS: escuta em `:443` e faz reverse proxy para os dev servers, que rodam no host bindados em `127.0.0.1` (sem exposição na LAN, alcançados via `host.docker.internal`). Por isso as URLs ficam **sem porta**. O storage (Garage) é servido pelo próprio Caddy em `storage.playplus.localhost`.
 
 **3.1. Instalar o mkcert**
 
@@ -117,7 +117,7 @@ Confirme o prompt do sistema. O browser passará a confiar nos certificados gera
 Edite `C:\Windows\System32\drivers\etc\hosts` (Windows, como administrador) ou `/etc/hosts` (macOS/Linux):
 
 ```text
-127.0.0.1 admin.playplus.localhost api.playplus.localhost storage.playplus.localhost web.playplus.localhost minio.playplus.localhost
+127.0.0.1 admin.playplus.localhost api.playplus.localhost storage.playplus.localhost web.playplus.localhost
 ```
 
 **3.4. Gerar certificados**
@@ -126,7 +126,7 @@ Na raiz do repositório:
 
 ```bash
 mkdir certs
-mkcert -cert-file certs/playplus.pem -key-file certs/playplus-key.pem admin.playplus.localhost api.playplus.localhost storage.playplus.localhost web.playplus.localhost minio.playplus.localhost minio localhost 127.0.0.1
+mkcert -cert-file certs/playplus.pem -key-file certs/playplus-key.pem admin.playplus.localhost api.playplus.localhost storage.playplus.localhost web.playplus.localhost localhost 127.0.0.1
 ```
 
 A pasta `certs/` não é versionada (`.gitignore`).
@@ -151,7 +151,7 @@ NUXT_API_INTERNAL_BASE_URL=http://127.0.0.1:3000/v1
 
 `NUXT_API_INTERNAL_BASE_URL` usa loopback aqui porque em dev os apps rodam no host; em produção containerizada (mesmo Compose) deve apontar para o nome do serviço da API, ex.: `http://api:3000/v1`.
 
-O MinIO serve HTTP internamente na porta 9000 e é exposto via TLS pelo Caddy em `storage.playplus.localhost`. As presigned URLs são assinadas para esse host (`MINIO_SERVER_URL`). Requer `mkcert -install` no host para que API e worker confiem no certificado servido pelo Caddy.
+O Garage serve HTTP internamente — API S3 na 3900, website mode (leitura sem assinatura) na 3902 — e é exposto via TLS pelo Caddy em `storage.playplus.localhost`. As presigned URLs são assinadas para esse host (`STORAGE_ENDPOINT`); o Caddy manda PUT e chamadas assinadas à 3900 e as leituras, depois do gate de mídia (ADR-007), à 3902. O CORS do storage também é do Caddy. Requer `mkcert -install` no host para que API e worker confiem no certificado servido pelo Caddy. Detalhes e diferenças em relação ao MinIO: [ADR-010](docs/adr/ADR-010-storage-dev-garage.md).
 
 **3.6. Subir com HTTPS (Caddy)**
 
@@ -166,7 +166,7 @@ URLs esperadas (sem porta — o Caddy resolve):
 - Admin: `https://admin.playplus.localhost`
 - API: `https://api.playplus.localhost/v1`
 - Storage: `https://storage.playplus.localhost`
-- MinIO console: `https://minio.playplus.localhost`
+- Painel do Garage (`garage-ui`): `http://localhost:3909` — login com `GARAGE_ADMIN_TOKEN` (padrão `playplus-dev`)
 
 **3.7. Verificar**
 
@@ -181,7 +181,11 @@ Na raiz do repositório:
 docker compose up -d
 ```
 
-Isso sobe **PostgreSQL**, **Valkey**, **MinIO** (com bucket `playplus` criado automaticamente) e o **Caddy** (reverse proxy TLS em `:80`/`:443`, ver seção 3).
+Isso sobe **PostgreSQL**, **Valkey**, **Garage** (storage S3, ver abaixo), o painel **garage-ui** e o **Caddy** (reverse proxy TLS em `:80`/`:443`, ver seção 3).
+
+O Garage cria sozinho, na primeira subida, o layout do nó, o bucket `STORAGE_BUCKET` e a chave `STORAGE_ACCESS_KEY`/`STORAGE_SECRET_KEY` do `.env`; o serviço one-shot `garage-init` liga o website mode no bucket e sai. Portas no host (só `127.0.0.1`): `3900` (API S3, sempre assinada) e `3909` (painel). A chave precisa estar no formato do Garage (`GK` + 24 hex, segredo de 64 hex) — **quem tem `.env` da época do MinIO** (`minioadmin`) deve copiar o par novo do `.env.example`, senão o Garage não sobe.
+
+Para conferir que um clone novo sobe do zero (infra isolada em portas livres, migrations, seed, api e worker): `bash scripts/dev-do-zero.sh`.
 
 Para parar a infra:
 
@@ -221,7 +225,7 @@ O Turbo executa o script `dev` de cada app/package em paralelo — **API**, **wo
 
 URLs em dev (ver seção 3.6): `https://web.playplus.localhost` (viewer) e `https://admin.playplus.localhost` (admin).
 
-Ordem recomendada: infra Docker → migrations → FFmpeg instalado → `pnpm dev`. O worker conecta PostgreSQL, Valkey e MinIO via `.env` (localhost), valida FFmpeg no startup e consome jobs `video.transcode`.
+Ordem recomendada: infra Docker → migrations → FFmpeg instalado → `pnpm dev`. O worker conecta PostgreSQL, Valkey e o storage (Garage) via `.env`, valida FFmpeg no startup e consome jobs `video.transcode`.
 
 Para subir apenas o worker:
 

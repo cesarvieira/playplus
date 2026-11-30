@@ -9,7 +9,7 @@
 #
 # Isolado do dev: projeto compose próprio (playplus-zero-<pid>), portas livres
 # em 127.0.0.1 (scripts/compose.zero.yml) e `down -v` no fim — os volumes do dev
-# nunca são tocados. Só a infra vem do compose (postgres, valkey, minio); api e
+# nunca são tocados. Só a infra vem do compose (postgres, valkey, garage); api e
 # worker rodam no host, como no `pnpm dev`, com DATABASE_URL, VALKEY_URL e
 # STORAGE_* apontando para essa infra. O resto do env vem do .env da raiz.
 #
@@ -65,19 +65,23 @@ porta_livre() { node -e "const s=require('net').createServer().listen(0,'127.0.0
 
 # ---- 1 · infra do zero -----------------------------------------------------
 echo "== dev do zero :: projeto compose $PROJ"
-dc up -d --wait postgres valkey minio
-dc run --rm minio-init >/dev/null
+# A chave de fixture vale também para o compose (o Garage a importa na subida): o .env de quem
+# roda pode ainda ter a chave antiga do MinIO, que o Garage recusa.
+export STORAGE_BUCKET="playplus"
+export STORAGE_ACCESS_KEY="GK706c6179706c75732d646576"
+export STORAGE_SECRET_KEY="706c6179706c7573706c6179706c7573706c6179706c7573706c6179706c7573"
+dc up -d --wait postgres valkey garage
+dc run --rm garage-init >/dev/null
 
-PG="$(porta postgres 5432)"; VK="$(porta valkey 6379)"; S3="$(porta minio 9000)"
+PG="$(porta postgres 5432)"; VK="$(porta valkey 6379)"; S3="$(porta garage 3900)"
 API_PORT="$(porta_livre)"
-echo "  postgres :$PG · valkey :$VK · minio :$S3 · api :$API_PORT"
+echo "  postgres :$PG · valkey :$VK · garage :$S3 · api :$API_PORT"
 
 # O env do .env, com a infra trocada pela desta prova. SENTRY_DSN vazio: falha aqui não é
 # incidente de produção.
 export DATABASE_URL="postgresql://playplus:playplus@127.0.0.1:$PG/playplus"
 export VALKEY_URL="redis://127.0.0.1:$VK"
 export STORAGE_ENDPOINT="http://127.0.0.1:$S3"
-export STORAGE_ACCESS_KEY="minioadmin" STORAGE_SECRET_KEY="minioadmin"
 export API_PORT API_HOST="127.0.0.1" SENTRY_DSN=""
 
 # ---- 2 · migrations e seed num banco vazio --------------------------------
@@ -101,7 +105,7 @@ case "$saude" in
   *) echo "✗ api /health não respondeu 200 em 60s (último: ${saude:-sem resposta})"; exit 1 ;;
 esac
 
-# ---- 4 · worker: confere postgres, valkey, minio e ffmpeg e entra na fila --
+# ---- 4 · worker: confere postgres, valkey, garage e ffmpeg e entra na fila --
 (cd packages/worker && exec node --conditions=development --env-file="$RAIZ/.env" src/index.ts) \
   > "$LOGS/worker.log" 2>&1 &
 WORKER_PID=$!
@@ -113,6 +117,6 @@ for _ in $(seq 1 60); do
 done
 grep -q 'Worker BullMQ em execução' "$LOGS/worker.log" \
   || { echo "✗ o worker não ficou pronto em 60s"; exit 1; }
-echo "  ✓ worker conectado (postgres, valkey, minio, ffmpeg) e consumindo a fila"
+echo "  ✓ worker conectado (postgres, valkey, garage, ffmpeg) e consumindo a fila"
 
 echo "OK: o ambiente sobe do zero."

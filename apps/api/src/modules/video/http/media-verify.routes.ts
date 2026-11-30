@@ -25,7 +25,7 @@ function clientIpKey(request: FastifyRequest): string {
 /**
  * Endpoint interno do gate de mídia (ADR-007). Alvo do `forward_auth` do Caddy:
  * valida o token da requisição original e responde 204 (libera) ou 403 (nega),
- * sem servir bytes — o proxy para o MinIO é feito pelo próprio Caddy.
+ * sem servir bytes — o proxy para o storage é feito pelo próprio Caddy.
  */
 export default async function mediaVerifyRoutes(fastify: FastifyInstance): Promise<void> {
   const signer = createMediaTokenSigner();

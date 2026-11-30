@@ -175,7 +175,6 @@ dica      = "pnpm exec turbo run build --filter=@playplus/web --filter=@playplus
 # Ambiente do zero: volumes vazios → migrations → seed → api /health 200 → worker conectado →
 # derruba tudo. Projeto compose próprio e portas livres: não colide com o dev no ar nem toca os
 # volumes dele. Só no modo completo: precisa de Docker, .env e FFmpeg.
-# ⚠️ Reprova enquanto o docker-compose.yml usar minio/minio: a imagem saiu do Docker Hub.
 [[pre_push.etapa]]
 id               = "dev-do-zero"
 trilha           = "banco"

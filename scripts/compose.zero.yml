@@ -1,8 +1,8 @@
 # Sobreposição do docker-compose.yml para scripts/dev-do-zero.sh.
 #
-# Mesma infra do dev (mesmas imagens, healthchecks e o minio-init), mas num projeto compose
+# Mesma infra do dev (mesmas imagens, healthchecks e o garage-init), mas num projeto compose
 # próprio e com as portas do host trocadas por portas LIVRES em 127.0.0.1: a prova sobe ao lado de
-# um dev que já esteja no ar, sem colidir em 5432/6379/9000 e sem tocar nos volumes dele.
+# um dev que já esteja no ar, sem colidir em 5432/6379/3900 e sem tocar nos volumes dele.
 services:
   postgres:
     ports: !override
@@ -10,6 +10,6 @@ services:
   valkey:
     ports: !override
       - '127.0.0.1::6379'
-  minio:
+  garage:
     ports: !override
-      - '127.0.0.1::9000'
+      - '127.0.0.1::3900'

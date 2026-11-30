@@ -8,7 +8,7 @@ Reproduz, com Web Crypto, o mesmo HMAC-SHA256 de
 [`apps/api/src/infra/media/media-token.ts`](../../apps/api/src/infra/media/media-token.ts).
 O secret **precisa ser idêntico** ao `MEDIA_TOKEN_SECRET` da API.
 
-O equivalente em **dev** é o `forward_auth` do Caddy sobre o MinIO (ver `Caddyfile`
+O equivalente em **dev** é o `forward_auth` do Caddy sobre o website mode do Garage (ver `Caddyfile`
 e `apps/api/src/modules/video/http/media-verify.routes.ts`).
 
 ## Deploy

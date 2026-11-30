@@ -331,7 +331,7 @@ Registra um novo vídeo e inicia o upload.
 }
 ```
 
-O cliente faz upload direto para a `upload_url` (MinIO/R2 presigned). Ao concluir, chama `/videos/:id/transcode`.
+O cliente faz upload direto para a `upload_url` (Garage/R2 presigned). Ao concluir, chama `/videos/:id/transcode`.
 
 ---
 

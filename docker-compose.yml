@@ -29,56 +29,76 @@ services:
       start_period: 5s
     restart: no
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ':9001'
-    ports:
-      - '9000:9000'
-      - '9001:9001'
+  # Storage S3 do dev (produção usa o Cloudflare R2 do .env). A imagem minio/minio saiu do Docker
+  # Hub; ver ADR-010. `--single-node --default-bucket` faz o layout do nó único, cria o bucket e
+  # importa a chave de fixture (GARAGE_DEFAULT_*) na própria subida — idempotente.
+  #   3900 → API S3 (presigned PUT, SDK da api e do worker)
+  #   3902 → website mode: leitura SEM assinatura, só para o Caddy (atrás do forward_auth)
+  #   3903 → API admin, só para o garage-ui
+  garage:
+    image: dxflrs/garage:v2.5.0
+    command: ['/garage', 'server', '--single-node', '--default-bucket']
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-      # Endereço público canônico do MinIO (via Caddy) — deve casar com o host
-      # das presigned URLs assinadas pela API (STORAGE_ENDPOINT).
-      MINIO_SERVER_URL: https://storage.${APP_DOMAIN:-playplus.localhost}
-      MINIO_BROWSER_REDIRECT_URL: https://minio.${APP_DOMAIN:-playplus.localhost}
-      MINIO_API_CORS_ALLOW_ORIGIN: https://admin.${APP_DOMAIN:-playplus.localhost},https://web.${APP_DOMAIN:-playplus.localhost}
+      # 32 bytes em hex; fixture local, nó único sem réplica.
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0000000000000000000000000000000000000000000000000000000000000000}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-playplus-dev}
+      GARAGE_DEFAULT_BUCKET: ${STORAGE_BUCKET:-playplus}
+      # Formato do Garage: id `GK` + 24 hex, segredo 64 hex. Mesmo par do .env.example.
+      GARAGE_DEFAULT_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-GK706c6179706c75732d646576}
+      GARAGE_DEFAULT_SECRET_KEY: ${STORAGE_SECRET_KEY:-706c6179706c7573706c6179706c7573706c6179706c7573706c6179706c7573}
+    configs:
+      - source: garage
+        target: /etc/garage.toml
+    ports:
+      - '127.0.0.1:${GARAGE_PORT:-3900}:3900'
     volumes:
-      - minio_data:/data
-    extra_hosts:
-      - 'storage.playplus.localhost:host-gateway'
-      - 'minio.playplus.localhost:host-gateway'
+      - garage_data:/var/lib/garage
+    # Saudável só quando o bucket padrão já existe (não basta o processo no ar).
     healthcheck:
-      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
+      test: ['CMD', '/garage', 'bucket', 'info', '${STORAGE_BUCKET:-playplus}']
+      interval: 3s
+      timeout: 3s
+      retries: 20
     restart: no
 
-  minio-init:
-    image: minio/mc:latest
+  # Liga o website mode no bucket: é ele que serve GET sem assinatura (o equivalente ao
+  # `mc anonymous set download` do MinIO). A imagem do Garage não tem shell, então o init é o
+  # próprio CLI rodando na rede do `garage` (127.0.0.1:3901) com a node key do volume.
+  #
+  # ADR-007: em DEV o bucket é legível sem assinatura porque o gate de entrega é o forward_auth do
+  # Caddy (Caddy não assina SigV4). O website (3902) não é publicado no host: só o Caddy o alcança,
+  # e sempre depois do gate. Em PRODUÇÃO isto NÃO existe: o R2 é privado e o único leitor é o
+  # Worker (infra/media-gate). Não replicar no R2.
+  garage-init:
+    image: dxflrs/garage:v2.5.0
+    command: ['/garage', 'bucket', 'website', '--allow', '${STORAGE_BUCKET:-playplus}']
+    network_mode: service:garage
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0000000000000000000000000000000000000000000000000000000000000000}
+    configs:
+      - source: garage
+        target: /etc/garage.toml
+    volumes:
+      - garage_data:/var/lib/garage:ro
     depends_on:
-      minio:
+      garage:
         condition: service_healthy
     restart: no
+
+  # Painel do Garage (buckets, chaves, objetos) em http://localhost:3909; o login pede o
+  # GARAGE_ADMIN_TOKEN (padrão playplus-dev).
+  garage-ui:
+    image: noooste/garage-ui:v0.14.0
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-      STORAGE_BUCKET: ${STORAGE_BUCKET:-playplus}
-    # ADR-007: em DEV o bucket permanece anonymous-download porque o gate de
-    # entrega é o forward_auth do Caddy (Caddy não assina SigV4, então o proxy de
-    # leitura precisa que o MinIO sirva sem assinatura). A proteção contra scanner
-    # no ambiente local é o gate no host `storage.` — o acesso direto à porta 9000
-    # é conveniência de dev. Em PRODUÇÃO isto NÃO existe: o R2 é privado e o único
-    # leitor é o Worker (infra/media-gate). Não replicar `anonymous set` no R2.
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
-      mc mb --ignore-existing local/$$STORAGE_BUCKET &&
-      mc anonymous set download local/$$STORAGE_BUCKET &&
-      exit 0
-      "
+      GARAGE_UI_GARAGE_ENDPOINT: http://garage:3900
+      GARAGE_UI_GARAGE_ADMIN_ENDPOINT: http://garage:3903
+      GARAGE_UI_GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-playplus-dev}
+    ports:
+      - '127.0.0.1:${GARAGE_UI_PORT:-3909}:8080'
+    depends_on:
+      garage:
+        condition: service_healthy
+    restart: no
 
   caddy:
     image: caddy:2-alpine
@@ -93,8 +113,9 @@ services:
       WEB_UPSTREAM: ${WEB_UPSTREAM:-host.docker.internal:3001}
       ADMIN_UPSTREAM: ${ADMIN_UPSTREAM:-host.docker.internal:3002}
       API_UPSTREAM: ${API_UPSTREAM:-host.docker.internal:3000}
-      MINIO_UPSTREAM: ${MINIO_UPSTREAM:-minio:9000}
-      MINIO_CONSOLE_UPSTREAM: ${MINIO_CONSOLE_UPSTREAM:-minio:9001}
+      STORAGE_UPSTREAM: ${STORAGE_UPSTREAM:-garage:3900}
+      STORAGE_WEB_UPSTREAM: ${STORAGE_WEB_UPSTREAM:-garage:3902}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-playplus}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./certs:/certs:ro
@@ -104,8 +125,33 @@ services:
       - 'host.docker.internal:host-gateway'
     restart: no
 
+# Nó único, sem réplica. A região é a mesma do STORAGE_REGION do .env (us-east-1): o Garage recusa
+# assinatura feita para outra região. Sem `root_domain` no [s3_api]: o SDK usa path-style
+# (forcePathStyle) e o host é storage.<APP_DOMAIN>. No [s3_web], o bucket vem do Host: o Caddy manda
+# `Host: <bucket>.web.garage`.
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "lmdb"
+      replication_factor = 1
+      rpc_bind_addr = "[::]:3901"
+      rpc_public_addr = "127.0.0.1:3901"
+
+      [s3_api]
+      s3_region = "us-east-1"
+      api_bind_addr = "[::]:3900"
+
+      [s3_web]
+      bind_addr = "[::]:3902"
+      root_domain = ".web.garage"
+
+      [admin]
+      api_bind_addr = "[::]:3903"
+
 volumes:
   postgres_data:
-  minio_data:
+  garage_data:
   caddy_data:
   caddy_config:

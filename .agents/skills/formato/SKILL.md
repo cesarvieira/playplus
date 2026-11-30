@@ -37,7 +37,7 @@ revisao: por-mudanca-de-decisao
 ## Stack fechada (não trocar sem ADR)
 
 Fastify · drizzle + PostgreSQL · BullMQ + Valkey · FFmpeg · Nuxt 4 + Vue 3 + Pinia + Tailwind 4 ·
-MinIO/R2 (S3) · Sentry · vitest · eslint flat config + knip + prettier · pnpm + turbo.
+Garage(dev)/R2 (S3) · Sentry · vitest · eslint flat config + knip + prettier · pnpm + turbo.
 Versões: leia os `package.json`.
 
 ## Convenções (o que o agente aplica sem perguntar)
@@ -129,6 +129,6 @@ Hoje banco, Valkey e storage são dublês — não declare "provado contra o ban
   (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`), descrição começando por verbo no presente
   (adiciona, corrige, remove). Com issue: `(#N)` no fim.
 - **Merge:** da história com `--no-ff` (linhagem da forja).
-- **Ambientes:** dev `docker-compose.yml` (MinIO); prod R2 + Cloudflare, trocado só por `STORAGE_*`.
+- **Ambientes:** dev `docker-compose.yml` (Garage, ADR-010); prod R2 + Cloudflare, trocado só por `STORAGE_*`.
 - **Esteira:** `/forja <n>` → PR → `/revisar <#PR>` → merge humano.
 - Projeto pessoal: não sugira multi-tenancy, billing ou escala enterprise sem pedido explícito.

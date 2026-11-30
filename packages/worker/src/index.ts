@@ -16,7 +16,7 @@ import { pingFfmpeg } from './processors/ffmpeg/ping-ffmpeg.ts';
 async function main(): Promise<void> {
   initSentry();
 
-  logger.info('Verificando conexões com PostgreSQL, Valkey, MinIO e FFmpeg...');
+  logger.info('Verificando conexões com PostgreSQL, Valkey, storage e FFmpeg...');
   await pingDatabase();
   await pingValkey();
   await pingStorage();

@@ -10,7 +10,7 @@ Documento de referência para bootstrap greenfield e pipeline upload → transco
 
 ## Contexto
 
-Plataforma **pessoal e privada** de streaming. Usuário único (admin + viewer). Monorepo pnpm + Turborepo. Ambiente dev via Docker Compose (postgres, valkey, minio, nginx, api, worker).
+Plataforma **pessoal e privada** de streaming. Usuário único (admin + viewer). Monorepo pnpm + Turborepo. Ambiente dev via Docker Compose (postgres, valkey, garage, nginx, api, worker).
 
 ---
 
@@ -32,13 +32,13 @@ flowchart TB
   subgraph infra [Infra Docker dev]
     PG[(PostgreSQL)]
     VK[(Valkey)]
-    MinIO[(MinIO)]
+    Garage[(Garage)]
     NGX[nginx]
   end
 
   Admin -->|REST + WS| API
   Web -->|REST| API
-  Admin -->|presigned PUT| MinIO
+  Admin -->|presigned PUT| Garage
   API --> Shared
   Worker --> Shared
   Admin --> Shared
@@ -46,16 +46,16 @@ flowchart TB
 
   API --> PG
   API --> VK
-  API --> MinIO
+  API --> Garage
   Worker --> VK
   Worker --> PG
-  Worker --> MinIO
+  Worker --> Garage
 
   API -->|pub/sub subscribe| VK
   Worker -->|pub/sub publish| VK
 
   Web -->|HLS GET| NGX
-  NGX -->|proxy| MinIO
+  NGX -->|proxy| Garage
 ```
 
 ---
@@ -104,7 +104,7 @@ flowchart TB
 sequenceDiagram
   participant A as apps/admin
   participant API as apps/api
-  participant S as MinIO
+  participant S as Garage
   participant Q as BullMQ
   participant W as packages/worker
   participant VK as Valkey pub/sub
@@ -174,7 +174,7 @@ Refresh tokens: **Valkey** (`refresh:{tokenId}`), não PostgreSQL.
 
 ---
 
-## Layout de storage (MinIO / R2)
+## Layout de storage (Garage / R2)
 
 ```
 {bucket}/
@@ -240,7 +240,7 @@ Config v0: **concurrency 1** no worker (VPS solo). Retry: 3 tentativas, backoff 
 | --------------------------- | ------------- | ----------------------------- |
 | `DATABASE_URL`              | api, worker   | `postgresql://...`            |
 | `VALKEY_URL`                | api, worker   | `redis://valkey:6379`         |
-| `STORAGE_*`                 | api, worker   | endpoint MinIO                |
+| `STORAGE_*`                 | api, worker   | endpoint Garage (dev)         |
 | `CDN_BASE_URL`              | api           | `http://localhost:8080/media` |
 | `JWT_SECRET`                | api           | secret local                  |
 | `ADMIN_SEED_EMAIL/PASSWORD` | api migration | usuário único                 |
@@ -272,4 +272,4 @@ Config v0: **concurrency 1** no worker (VPS solo). Retry: 3 tentativas, backoff 
 
 ## Revisão
 
-Revisar após primeiro vídeo end-to-end reproduzível ou antes de deploy prod (troca MinIO→R2).
+Revisar após primeiro vídeo end-to-end reproduzível ou antes de deploy prod (troca Garage→R2).

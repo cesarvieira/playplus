@@ -11,7 +11,7 @@
 #                  • dev  → host.docker.internal:PORTA (apps rodam no host)
 #                  • prod → nome do serviço no compose (ex.: web:3000)
 #
-# Em produção com R2, os blocos storage/minio podem ser removidos.
+# Em produção com R2, o bloco storage pode ser removido (o gate lá é o Worker).
 
 (tls_config) {
 	tls {$CADDY_TLS}
@@ -35,24 +35,52 @@ api.{$APP_DOMAIN} {
 storage.{$APP_DOMAIN} {
 	import tls_config
 
+	# CORS do bucket (o MinIO fazia via MINIO_API_CORS_ALLOW_ORIGIN; o Garage só aceita CORS por
+	# PutBucketCors, então em dev fica aqui): o admin faz PUT presignado e o player do web lê
+	# HLS direto deste host. Preflight responde aqui mesmo, sem ir ao storage.
+	@cors_origin {
+		header Origin https://admin.{$APP_DOMAIN}
+		header Origin https://web.{$APP_DOMAIN}
+	}
+	header @cors_origin {
+		defer
+		Access-Control-Allow-Origin {http.request.header.Origin}
+		Access-Control-Expose-Headers "ETag, Content-Length, Content-Range"
+		Vary Origin
+	}
+	@preflight {
+		method OPTIONS
+		header Origin https://admin.{$APP_DOMAIN}
+		header Origin https://web.{$APP_DOMAIN}
+		header Access-Control-Request-Method *
+	}
+	handle @preflight {
+		header Access-Control-Allow-Methods "GET, HEAD, PUT"
+		header Access-Control-Allow-Headers {http.request.header.Access-Control-Request-Headers}
+		header Access-Control-Max-Age 3600
+		respond 204
+	}
+
 	# ADR-007: gate de mídia. Só leituras públicas (GET/HEAD SEM assinatura AWS)
 	# passam pelo forward_auth — a API valida o token `?t=` e responde 204 (libera)
-	# ou 403 (nega); no 204 o Caddy faz proxy do objeto no MinIO. Ficam de fora:
+	# ou 403 (nega); no 204 o Caddy lê o objeto no website mode do Garage (3902),
+	# que serve sem assinatura: tira o /<bucket> do caminho e manda o bucket no Host.
+	# Ficam de fora e vão à API S3 (3900):
 	#   • uploads (PUT presignado) — outro método;
-	#   • chamadas assinadas do SDK da API (HeadObject etc.) — header Authorization;
-	#   • preflight CORS (OPTIONS) — outro método, vai direto ao MinIO.
+	#   • chamadas assinadas do SDK da API (HeadObject etc.) — header Authorization.
 	@gated {
 		method GET HEAD
 		not header Authorization *
 	}
-	forward_auth @gated {$API_UPSTREAM} {
-		uri /v1/media/verify
+	route @gated {
+		forward_auth {$API_UPSTREAM} {
+			uri /v1/media/verify
+		}
+		uri strip_prefix /{$STORAGE_BUCKET}
+		reverse_proxy {$STORAGE_WEB_UPSTREAM} {
+			header_up Host {$STORAGE_BUCKET}.web.garage
+		}
 	}
 
-	reverse_proxy {$MINIO_UPSTREAM}
-}
-
-minio.{$APP_DOMAIN} {
-	import tls_config
-	reverse_proxy {$MINIO_CONSOLE_UPSTREAM}
+	reverse_proxy {$STORAGE_UPSTREAM}
 }

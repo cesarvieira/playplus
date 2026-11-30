@@ -62,7 +62,7 @@ Não há guia de migração do preator — é uma adoção nova.
   do pre-commit), e o `build-back` só roda quando api, shared ou worker mudam.
 - Nova etapa `dev-do-zero` (`somente_completo`, `scripts/dev-do-zero.sh`): infra do compose em
   projeto próprio e portas livres, migrations e seed num banco vazio, api `/health` 200 e worker
-  conectado. Ao ser escrita ela expôs que `minio/minio` saiu do Docker Hub: até o storage de dev ser
-  trocado, a prova completa reprova nessa etapa.
+  conectado. Ao ser escrita ela expôs que `minio/minio` saiu do Docker Hub; o storage de dev foi
+  trocado pelo Garage ([ADR-010](./ADR-010-storage-dev-garage.md)) e a etapa passa.
 - Ficou para depois: testes com Postgres real e um seed com conteúdo (hoje só o admin), sem o qual
   o upgrade prova `users` com dado e as outras tabelas apenas como "continuam lá".

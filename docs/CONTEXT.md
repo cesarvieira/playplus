@@ -36,14 +36,14 @@ Não é multi-tenant nem serviço público em escala.
 | Frontend       | Nuxt 4 + Vue 3 + Tailwind 4 — `apps/web` (:3001) e `apps/admin` (:3002) | dois fronts; o perfil só declara `apps/web` em `FRONT_DIR`        |
 | Banco          | PostgreSQL (Docker no VPS) + drizzle                                    | migrations em `apps/api/drizzle/`                                 |
 | Fila / eventos | BullMQ + Valkey; worker→API por pub/sub Valkey                          | worker é processo independente (`packages/worker`, FFmpeg)        |
-| Infra          | Docker Compose no VPS; Caddy; Cloudflare CDN                            | dev: MinIO + nginx; prod: R2 + Cloudflare                         |
+| Infra          | Docker Compose no VPS; Caddy; Cloudflare CDN                            | dev: Garage (ADR-010) + Caddy; prod: R2 + Cloudflare              |
 | Contratos      | `packages/shared`                                                       | tipos, DTOs, enums, erros e wrappers finos (ADR-008) — sem lógica |
 
 **Integrações externas:**
 
 | Integração                         | O que faz                                                            | Onde está o adaptador                            |
 | ---------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------ |
-| MinIO / R2 (S3 API)                | storage de originais e segmentos HLS                                 | `apps/api/src/infra/storage/`, `packages/worker` |
+| Garage / R2 (S3 API)               | storage de originais e segmentos HLS                                 | `apps/api/src/infra/storage/`, `packages/worker` |
 | Cloudflare (CDN + Worker de mídia) | entrega HLS e gate de token                                          | `infra/media-gate` (ADR-007)                     |
 | Sentry                             | erros em api e worker (nuxt: previsto, ainda não ligado ⟨confirmar⟩) | `@sentry/node` em `apps/api` e `packages/worker` |
 | Gravatar                           | avatar de usuário                                                    | `packages/shared` `avatar/` (`getAvatarUrl`)     |
@@ -76,7 +76,7 @@ Não é multi-tenant nem serviço público em escala.
    módulo acessa o domínio de outro.
 7. **Credenciais do storage nunca chegam ao cliente.** `access_token` só em memória (15 min);
    `refresh_token` em cookie `httpOnly; Secure; SameSite=Strict` com rotation (ADR-006).
-8. **MinIO ↔ R2 só por variável de ambiente** (`STORAGE_*`) — nenhuma linha de código muda.
+8. **Garage ↔ R2 só por variável de ambiente** (`STORAGE_*`) — nenhuma linha de código muda.
 9. **`admin` inclui `viewer`** (ADR-004) — role única, hierarquia implícita.
 
 ---
@@ -124,7 +124,4 @@ Baseline técnica: [`docs/stack.md`](stack.md).
 `docs/especificacoes/_rascunho-preator/` (vieram do preator; viram issues ou EFs).
 **O que está quebrado e conhecido:**
 
-- os testes usam dublês de banco, Valkey e storage — o gate não pega migration que não aplica;
-- o `docker-compose.yml` de dev **não sobe numa máquina nova**: `minio/minio` e `minio/mc` saíram do
-  Docker Hub (e do quay.io). Quem já tem a imagem em cache não percebe; a etapa `dev-do-zero`
-  reprova até o storage de dev ser trocado (o leilaodeumminuto foi para o Garage).
+- os testes usam dublês de banco, Valkey e storage — o gate não pega migration que não aplica.
