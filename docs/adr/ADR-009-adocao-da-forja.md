@@ -52,7 +52,11 @@ Não há guia de migração do preator — é uma adoção nova.
 - `.prova-pre-push.json`, `.prova-comportamento.json` e `.revisao-de-diff.json` são carimbos locais,
   no `.gitignore`.
 - O CI (`.github/workflows/ci.yml`) continua sem o submódulo: roda lint, typecheck, test e knip.
-- As 16 histórias convertidas no preator estão em `docs/especificacoes/_rascunho-preator/` até
-  virarem issues `historia` ou EFs.
-- Ficou para depois: etapa `somente_completo` de upgrade com dado (migrate + seed + contagem), que
-  o perfil do preator declarava, e testes com Postgres real.
+- As 16 histórias convertidas no preator são as issues #136–#151 (textos atualizados para os
+  caminhos da forja); o rascunho da conversão fica em `docs/especificacoes/_rascunho-preator/`.
+- O upgrade com dado, que o perfil do preator declarava em `UPGRADE_*`, virou a etapa
+  `upgrade-com-dado` (`somente_completo`, `scripts/upgrade-com-dado.sh`): Postgres descartável em
+  contêiner próprio, schema e seed do commit-base, migrations do HEAD, nenhuma tabela pode perder
+  linhas. Diferente do preator, não usa o banco de dev do `.env`.
+- Ficou para depois: testes com Postgres real e um seed com conteúdo (hoje só o admin), sem o qual
+  o upgrade prova `users` com dado e as outras tabelas apenas como "continuam lá".

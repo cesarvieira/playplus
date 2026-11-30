@@ -29,6 +29,8 @@ fontes = { regex = '^(apps|packages)/[^/]+/.*\.(ts|vue)$', sem_removidos = true 
 fontes_node = '^(apps/api|packages/(shared|worker))/'
 # Os dois fronts e o que eles consomem.
 fronts = '^apps/(web|admin)/|^packages/shared/|^(package\.json|pnpm-lock\.yaml)$'
+# O que muda o schema do banco ou como ele é migrado/semeado.
+migrations = '^apps/api/(drizzle|src/infra/database)/|^scripts/upgrade-com-dado\.sh$'
 # Do prettier neste repositório: ts/vue/css são do eslint (.prettierignore, .lintstagedrc.json).
 formatavel = { regex = '^(?!forja/|docs/especificacoes/_rascunho-preator/).*\.(json|md|ya?ml)$', sem_removidos = true }
 
@@ -151,6 +153,20 @@ exclusiva = true
 comando   = ["pnpm", "exec", "turbo", "run", "build", "--filter=@playplus/web", "--filter=@playplus/admin"]
 fp        = ["apps/web", "apps/admin", "packages/shared", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.base.json"]
 dica      = "pnpm exec turbo run build --filter=@playplus/web --filter=@playplus/admin"
+
+# Banco COM DADO do commit-base → migrations do HEAD → nenhuma tabela perde linhas. Postgres
+# descartável em contêiner próprio (o banco de dev nunca é tocado). Só no modo completo (gate
+# mestre / prova de comportamento): precisa de Docker e leva ~1–2 min.
+[[pre_push.etapa]]
+id               = "upgrade-com-dado"
+trilha           = "banco"
+quando           = "migrations"
+comando          = ["bash", "scripts/upgrade-com-dado.sh"]
+fp               = ["apps/api/drizzle", "apps/api/src/infra/database", "apps/api/package.json", "pnpm-lock.yaml", "scripts/upgrade-com-dado.sh"]
+somente_completo = true
+exclusiva        = "docker"
+motivo           = { 1 = "migration apagou tabela ou linhas do schema-base", 2 = "ambiente: sem Docker ou sem .env", outro = "o upgrade não conseguiu rodar — veja a saída" }
+dica             = "bash scripts/upgrade-com-dado.sh   (precisa de Docker e .env)"
 
 
 # ════════════════════════════════════════════════════════════════════════════
