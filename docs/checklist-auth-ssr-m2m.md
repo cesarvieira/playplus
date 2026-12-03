@@ -62,6 +62,6 @@ Credenciais seed: `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD` do `.env`.
 
 ## Referências
 
-- [ADR-006](./adr/adr-auth-ssr-m2m.md)
+- [ADR-006](./adr/ADR-006-auth-ssr-m2m-token-rotation.md)
 - [Contratos API — Auth](./api.md#auth)
 - [Runbook rotação M2M](../README.md#rotação-manual-m2m_service_token)

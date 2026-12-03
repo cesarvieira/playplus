@@ -18,7 +18,7 @@ forja  = ">=5.2,<6"      # versões da forja que este projeto aceita; fora dela,
 
 [escopo]                        # nome → regex sobre os caminhos que mudaram
 # Código TS/JS/Vue e a base do monorepo (configs e lock na raiz).
-codigo = '^(apps|packages|scripts|infra)/|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|knip\.json|tsconfig[^/]*\.json|eslint[^/]*\.mjs|vitest\.shared[^/]*\.ts|\.nvmrc|\.npmrc)$'
+codigo = '^(apps|packages|scripts|infra)/|^\.agents/skills/negocio/casos/|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|knip\.json|tsconfig[^/]*\.json|eslint[^/]*\.mjs|vitest\.shared[^/]*\.ts|\.nvmrc|\.npmrc)$'
 # O que o lint-staged formata/linta (.lintstagedrc.json), fora o submódulo da forja.
 lint_staged = '^(?!forja/).*\.(ts|tsx|mjs|cjs|vue|css|json|md|yml|yaml)$'
 # Fontes que o eslint de cada pacote lê, sem os apagados.
@@ -34,6 +34,7 @@ fronts = '^apps/(web|admin)/|^packages/shared/|^(package\.json|pnpm-lock\.yaml)$
 # O que decide se o ambiente sobe do zero: compose, env, migrations, subida da api e do worker.
 dev = '^(docker-compose\.yml|\.env\.example|scripts/(dev-do-zero\.sh|compose\.zero\.yml))$|^apps/api/(drizzle|src/(config|infra|server\.ts))|^packages/worker/src/(config|infra|index\.ts)|^(package\.json|pnpm-lock\.yaml)$'
 # Rotas da api e quem as chama: o contrato de caminhos.
+adrs = '^docs/adr/|^scripts/checar-adrs\.mjs$'
 contrato = '^apps/api/src/.*(routes|plugin)\.ts$|^apps/(web|admin)/(app|server)/|^scripts/contrato-rotas\.mjs$'
 # A fila de transcodificação: produtor (api), consumidor (worker) e o contrato no shared.
 fila = '^apps/api/src/modules/video/infra/transcode|^packages/worker/src/(infra|jobs)/|^packages/shared/src/(enums/video-queue|dtos/transcode)|^(apps/api|packages/worker)/vitest\.int\.config\.ts$'
@@ -161,7 +162,7 @@ trilha           = "testes"
 quando           = "codigo"
 depende          = ["dependencias"]
 comando          = ["pnpm", "test"]
-fp               = ["apps", "packages", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.base.json", "vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
+fp               = ["apps", "packages", ".agents/skills/negocio/casos", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.base.json", "vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
 minimo_de_testes = 1
 dica             = "pnpm test"
 
@@ -177,6 +178,26 @@ comando          = ["pnpm", "test:db"]
 fp               = ["apps/api", "packages/shared", "package.json", "pnpm-lock.yaml", "turbo.json", "vitest.shared.node.ts"]
 minimo_de_testes = 1
 dica             = "pnpm test:db"
+
+# A branch que sai da máquina segue `<tipo>/<slug>` (formato: § Fluxo de trabalho).
+[[pre_push.etapa]]
+id      = "nome-da-branch"
+trilha  = "guarda"
+comando = ["bash", "scripts/nome-da-branch.sh"]
+fp      = ["scripts/nome-da-branch.sh"]
+motivo  = { 1 = "branch fora de <tipo>/<slug>" }
+dica    = "bash scripts/nome-da-branch.sh"
+corrige = "git branch -m <tipo>/<slug>"
+
+# ADR com número único, nome ADR-NNN-slug.md, cabeçalho com Data e Status, e listado no índice.
+[[pre_push.etapa]]
+id      = "adrs"
+trilha  = "qualidade"
+quando  = "adrs"
+comando = ["node", "scripts/checar-adrs.mjs"]
+fp      = ["docs/adr", "scripts/checar-adrs.mjs"]
+motivo  = { 1 = "ADR repetido, fora do padrão ou fora do índice" }
+dica    = "node scripts/checar-adrs.mjs"
 
 # Todo método + caminho que web e admin chamam existe na api (estático, sem subir nada).
 [[pre_push.etapa]]

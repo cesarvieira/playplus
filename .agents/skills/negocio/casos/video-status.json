@@ -1,0 +1,148 @@
+{
+  "regra": "RN-V01",
+  "descricao": "Transições do status de processamento do vídeo. Toda combinação origem → destino está listada: as permitidas e as recusadas.",
+  "fonte": "ADR-005 · packages/shared/src/domain/video-status.transitions.ts",
+  "casos": [
+    {
+      "id": "VS-01",
+      "de": "pending",
+      "para": "queued",
+      "permitida": true,
+      "porque": "upload concluído, admin pede a transcodificação"
+    },
+    {
+      "id": "VS-02",
+      "de": "queued",
+      "para": "processing",
+      "permitida": true,
+      "porque": "o worker pegou o job"
+    },
+    {
+      "id": "VS-03",
+      "de": "processing",
+      "para": "ready",
+      "permitida": true,
+      "porque": "HLS gerado e enviado"
+    },
+    {
+      "id": "VS-04",
+      "de": "processing",
+      "para": "error",
+      "permitida": true,
+      "porque": "retry esgotado (RN-V05)"
+    },
+    {
+      "id": "VS-05",
+      "de": "error",
+      "para": "queued",
+      "permitida": true,
+      "porque": "admin reprocessa"
+    },
+
+    {
+      "id": "VS-06",
+      "de": "pending",
+      "para": "processing",
+      "permitida": false,
+      "porque": "não pula a fila"
+    },
+    {
+      "id": "VS-07",
+      "de": "pending",
+      "para": "ready",
+      "permitida": false,
+      "porque": "não há HLS sem transcodificar"
+    },
+    {
+      "id": "VS-08",
+      "de": "pending",
+      "para": "error",
+      "permitida": false,
+      "porque": "erro é de processamento, não de upload"
+    },
+    {
+      "id": "VS-09",
+      "de": "queued",
+      "para": "ready",
+      "permitida": false,
+      "porque": "não pula o processamento"
+    },
+    {
+      "id": "VS-10",
+      "de": "queued",
+      "para": "error",
+      "permitida": false,
+      "porque": "só o worker em processamento falha o job"
+    },
+    {
+      "id": "VS-11",
+      "de": "queued",
+      "para": "pending",
+      "permitida": false,
+      "porque": "não volta para antes do upload"
+    },
+    {
+      "id": "VS-12",
+      "de": "processing",
+      "para": "queued",
+      "permitida": false,
+      "porque": "retry é do BullMQ, não muda o status"
+    },
+    {
+      "id": "VS-13",
+      "de": "processing",
+      "para": "pending",
+      "permitida": false,
+      "porque": "não volta para antes do upload"
+    },
+    {
+      "id": "VS-14",
+      "de": "ready",
+      "para": "queued",
+      "permitida": false,
+      "porque": "ready é final"
+    },
+    {
+      "id": "VS-15",
+      "de": "ready",
+      "para": "processing",
+      "permitida": false,
+      "porque": "ready é final"
+    },
+    {
+      "id": "VS-16",
+      "de": "ready",
+      "para": "error",
+      "permitida": false,
+      "porque": "ready é final"
+    },
+    {
+      "id": "VS-17",
+      "de": "ready",
+      "para": "pending",
+      "permitida": false,
+      "porque": "ready é final"
+    },
+    {
+      "id": "VS-18",
+      "de": "error",
+      "para": "processing",
+      "permitida": false,
+      "porque": "reprocessar passa pela fila"
+    },
+    {
+      "id": "VS-19",
+      "de": "error",
+      "para": "ready",
+      "permitida": false,
+      "porque": "não há HLS sem reprocessar"
+    },
+    {
+      "id": "VS-20",
+      "de": "error",
+      "para": "pending",
+      "permitida": false,
+      "porque": "o original já está no storage"
+    }
+  ]
+}

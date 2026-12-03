@@ -6,7 +6,7 @@
         "config": ["vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
       },
       "ignore": ["infra/media-gate/**", "forja/**"],
-      "entry": ["scripts/por-pacote.mjs", "scripts/contrato-rotas.mjs"]
+      "entry": ["scripts/por-pacote.mjs", "scripts/contrato-rotas.mjs", "scripts/checar-adrs.mjs"]
     },
     "apps/api": {
       "entry": ["src/index.ts"],

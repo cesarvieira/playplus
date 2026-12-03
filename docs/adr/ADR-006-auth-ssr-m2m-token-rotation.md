@@ -1,8 +1,8 @@
-# ADR — autenticação SSR + M2M com token rotation
+# ADR-006: Autenticação SSR + M2M com token rotation
 
+**Data:** 2026-06
+**Status:** Aceito
 **Projeto:** `@playplus/api` + `admin.playplus.com.br`
-**Status:** decidido
-**Data:** junho 2026
 
 ---
 

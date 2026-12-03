@@ -91,7 +91,7 @@ Edite `.env` e defina pelo menos `JWT_SECRET` (≥ 32 caracteres), `M2M_SERVICE_
 
 ### 3. HTTPS local com mkcert + Caddy (auth cross-origin do admin)
 
-O refresh token usa `SameSite=None; Secure` — só funciona com **HTTPS** em dev. Necessário para testar o [ADR-006](docs/adr/adr-auth-ssr-m2m.md) localmente.
+O refresh token usa `SameSite=None; Secure` — só funciona com **HTTPS** em dev. Necessário para testar o [ADR-006](docs/adr/ADR-006-auth-ssr-m2m-token-rotation.md) localmente.
 
 Neste modo o **Caddy** (container) é o único ponto que termina TLS: escuta em `:443` e faz reverse proxy para os dev servers, que rodam no host bindados em `127.0.0.1` (sem exposição na LAN, alcançados via `host.docker.internal`). Por isso as URLs ficam **sem porta**. O storage (Garage) é servido pelo próprio Caddy em `storage.playplus.localhost`.
 
@@ -255,7 +255,7 @@ pnpm build         # build de todos os packages
 - [Estrutura de pastas](docs/folder-structure.md)
 - [Contratos da API](docs/api.md)
 - [Operação do worker](docs/worker-operations.md)
-- [ADR-006 — Auth SSR + M2M](docs/adr/adr-auth-ssr-m2m.md)
+- [ADR-006 — Auth SSR + M2M](docs/adr/ADR-006-auth-ssr-m2m-token-rotation.md)
 - [Checklist E2E auth (ADR-006)](docs/checklist-auth-ssr-m2m.md)
 
 ---

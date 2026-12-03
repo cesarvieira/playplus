@@ -100,7 +100,7 @@ Sem fiscal, trabalhista, financeiro ou legal: a Regra #0 não tem gatilho hoje.
 | HLS em dev via nginx                       | paridade com a CDN                       | [ADR-003](adr/ADR-003-hls-delivery-dev-nginx-proxy.md)              |
 | Admin inclui viewer                        | role única                               | [ADR-004](adr/ADR-004-admin-role-includes-viewer.md)                |
 | `upload_complete` + idempotência de job    | sem transcode duplicado                  | [ADR-005](adr/ADR-005-video-upload-complete-and-job-idempotency.md) |
-| Auth SSR + M2M com rotation                | token fora do localStorage               | [ADR-006](adr/adr-auth-ssr-m2m.md)                                  |
+| Auth SSR + M2M com rotation                | token fora do localStorage               | [ADR-006](adr/ADR-006-auth-ssr-m2m-token-rotation.md)               |
 | Origin privado + token assinado            | mídia nunca pública                      | [ADR-007](adr/ADR-007-media-private-origin-signed-token.md)         |
 | Desacoplamento de pacotes externos         | troca de lib = um arquivo                | [ADR-008](adr/ADR-008-desacoplamento-pacotes-externos.md)           |
 | Forja 5.2 no layout padrão (sai o preator) | fábrica comum aos projetos do mantenedor | [ADR-009](adr/ADR-009-adocao-da-forja.md)                           |

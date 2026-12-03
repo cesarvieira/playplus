@@ -12,9 +12,10 @@ A fábrica em `forja/` é submódulo — **lida, nunca escrita**.
 ## Deste projeto
 
 - **O que é verdade deste produto (e o que não pode ser violado):** `docs/CONTEXT.md`
-- **Como se constrói aqui — arquitetura, API, front, tema do admin, commits:** `.agents/skills/formato/SKILL.md`
+- **Como se constrói aqui — arquitetura, API, front, tema do admin, commits, a régua do `/revisar`:** `.agents/skills/formato/SKILL.md`
+- **Regras de negócio (vídeo, mídia, progresso), com casos executáveis:** `.agents/skills/negocio/SKILL.md`
 - **Decisões (ADRs):** `docs/adr/` · baseline técnica: `docs/stack.md` · contrato: `docs/api.md`
-- **Especificações:** `docs/especificacoes/` · **playbooks e equipe:** `docs/processos/`
+- **Especificações:** uma EF por história em `docs/especificacoes/` (o ciclo no README de lá) · **playbooks e equipe:** `docs/processos/`
 - **Onde está cada coisa para a fábrica:** `forja-perfil.sh` · **o que o gate prova:** `forja-hooks.toml`
 - **Antes de rodar testes:** `.env` na raiz (`cp .env.example .env`); `pnpm install` baixa o
   submódulo `forja/` e liga os hooks (`scripts/preparar-repo.mjs`)
