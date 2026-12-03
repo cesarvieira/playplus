@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { ERROR_CODE } from '@playplus/shared';
+import { ERROR_CODES } from '@playplus/shared';
 
 import { getErrorMessage, getSessionExpiredMessage, resolveErrorMessage } from '../error-messages';
 
 describe('getErrorMessage', () => {
   it('uses login override for unauthorized credentials', () => {
-    expect(getErrorMessage(ERROR_CODE.UNAUTHORIZED, 'login')).toBe('E-mail ou senha incorretos.');
+    expect(getErrorMessage(ERROR_CODES.UNAUTHORIZED, 'login')).toBe('E-mail ou senha incorretos.');
   });
 
   it('uses default message outside login context', () => {
-    expect(getErrorMessage(ERROR_CODE.UNAUTHORIZED, 'default')).toBe(
+    expect(getErrorMessage(ERROR_CODES.UNAUTHORIZED, 'default')).toBe(
       'Não autorizado. Faça login novamente.',
     );
   });
 
   it('maps validation errors', () => {
-    expect(getErrorMessage(ERROR_CODE.VALIDATION_ERROR)).toBe(
+    expect(getErrorMessage(ERROR_CODES.VALIDATION_ERROR)).toBe(
       'Verifique os campos e tente novamente.',
     );
   });
@@ -27,7 +27,7 @@ describe('resolveErrorMessage', () => {
   });
 
   it('resolves known error codes', () => {
-    expect(resolveErrorMessage(ERROR_CODE.INVALID_TOKEN, 'default')).toBe(
+    expect(resolveErrorMessage(ERROR_CODES.INVALID_TOKEN, 'default')).toBe(
       'Sessão expirada. Faça login novamente.',
     );
   });

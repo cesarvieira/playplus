@@ -1,4 +1,5 @@
 import type { ConnectionOptions } from 'bullmq';
+import { waitFor, type WaitForOptions } from '@playplus/shared';
 
 import { env } from './config/env.ts';
 import { logger } from './config/logger.ts';
@@ -17,9 +18,14 @@ async function main(): Promise<void> {
   initSentry();
 
   logger.info('Verificando conexões com PostgreSQL, Valkey, storage e FFmpeg...');
-  await pingDatabase();
-  await pingValkey();
-  await pingStorage();
+  // Postgres, Valkey e storage podem estar subindo junto (deploy, reboot do VPS): espera com
+  // backoff em vez de morrer no primeiro "connection refused". FFmpeg é binário local — sem espera.
+  const aoRepetir: WaitForOptions['onRetry'] = ({ name, attempt, delayMs, error }) => {
+    logger.warn({ err: error, attempt, delayMs }, `${name} ainda não respondeu — tentando de novo`);
+  };
+  await waitFor('PostgreSQL', pingDatabase, { onRetry: aoRepetir });
+  await waitFor('Valkey', pingValkey, { onRetry: aoRepetir });
+  await waitFor('storage', pingStorage, { onRetry: aoRepetir });
   await pingFfmpeg(env.FFMPEG_PATH);
   logger.info('Conexões OK');
 

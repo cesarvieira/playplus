@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ERROR_CODE } from '@playplus/shared';
+import { ERROR_CODES } from '@playplus/shared';
 
 import { JobAlreadyQueuedError } from '../job-already-queued.error.ts';
 
@@ -11,7 +11,7 @@ describe('JobAlreadyQueuedError', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error).toBeInstanceOf(JobAlreadyQueuedError);
     expect(error.name).toBe('JobAlreadyQueuedError');
-    expect(error.code).toBe(ERROR_CODE.JOB_ALREADY_QUEUED);
+    expect(error.code).toBe(ERROR_CODES.JOB_ALREADY_QUEUED);
   });
 
   it('aceita mensagem customizada', () => {

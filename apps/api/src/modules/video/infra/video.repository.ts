@@ -1,8 +1,7 @@
 import { and, count, desc, eq, inArray, isNotNull, lt, lte, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type { Database } from '#infra/database/database';
 
-import type * as schema from '#infra/database/schema';
 import { actors, videoActors } from '#infra/database/schema/actors';
 import { directors, videoDirectors } from '#infra/database/schema/directors';
 import { genres, videoGenres } from '#infra/database/schema/genres';
@@ -112,9 +111,9 @@ function mapRowToEntity(row: VideoRow, relations?: VideoRelations): VideoEntity 
 }
 
 export class VideoRepository {
-  private readonly db: PostgresJsDatabase<typeof schema>;
+  private readonly db: Database;
 
-  constructor(db: PostgresJsDatabase<typeof schema>) {
+  constructor(db: Database) {
     this.db = db;
   }
 

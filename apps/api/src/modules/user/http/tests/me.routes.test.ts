@@ -1,7 +1,7 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ERROR_CODE, USER_ROLE, UserNotFoundError } from '@playplus/shared';
+import { ERROR_CODES, USER_ROLE, UserNotFoundError } from '@playplus/shared';
 
 const getMeExecute = vi.hoisted(() => vi.fn());
 
@@ -71,7 +71,7 @@ describe('GET /v1/me', () => {
     expect(response.statusCode).toBe(401);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.UNAUTHORIZED,
+        code: ERROR_CODES.UNAUTHORIZED,
         message: 'Não autorizado',
       },
     });
@@ -114,7 +114,7 @@ describe('GET /v1/me', () => {
     expect(response.statusCode).toBe(404);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.USER_NOT_FOUND,
+        code: ERROR_CODES.USER_NOT_FOUND,
         message: 'Usuário não encontrado',
       },
     });

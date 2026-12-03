@@ -242,7 +242,9 @@ Em produção o worker deve reiniciar automaticamente (`Restart=on-failure` no s
 ```bash
 pnpm lint          # ESLint em todo o monorepo
 pnpm typecheck     # TypeScript (tsc --noEmit)
-pnpm test          # Vitest
+pnpm test          # Vitest — a suíte principal, com dublês (rápida)
+pnpm test:db       # Postgres real via PGlite (*.db.test.ts) — sem Docker
+pnpm test:int      # Valkey/BullMQ reais via testcontainers (*.int.test.ts) — precisa de Docker
 pnpm knip          # exports e dependências não utilizadas
 pnpm build         # build de todos os packages
 ```

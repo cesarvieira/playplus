@@ -8,6 +8,7 @@ const publicApiUrl = process.env.NUXT_PUBLIC_API_URL ?? 'http://localhost:3000/v
 
 export default defineNuxtConfig({
   modules: [
+    '@sentry/nuxt/module',
     '@nuxt/eslint',
     '@pinia/nuxt',
     '@nuxtjs/tailwindcss',
@@ -35,12 +36,28 @@ export default defineNuxtConfig({
     jwtSecret: process.env.JWT_SECRET ?? '',
     delegationJwtTtlSeconds: Number(process.env.DELEGATION_JWT_TTL_SECONDS ?? 60),
     public: {
+      sentry: {
+        dsn: process.env.NUXT_PUBLIC_SENTRY_DSN ?? '',
+        release: process.env.NUXT_PUBLIC_SENTRY_RELEASE ?? '',
+        environment: process.env.NODE_ENV ?? 'development',
+      },
       apiUrl: publicApiUrl,
       /** URL canônica deste app (viewer). Override: NUXT_PUBLIC_WEB_URL. */
       siteUrl: resolveWebSiteUrl(),
     },
   },
   srcDir: 'app',
+  // Sourcemaps só saem da máquina no build da imagem, quando há SENTRY_AUTH_TOKEN: o módulo os
+  // envia e os apaga do .output (hidden — o navegador não os baixa).
+  sentry: {
+    org: process.env.SENTRY_ORG,
+    project: process.env.SENTRY_PROJECT_WEB,
+    authToken: process.env.SENTRY_AUTH_TOKEN,
+    telemetry: false,
+    sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+    release: { create: Boolean(process.env.SENTRY_AUTH_TOKEN) },
+  },
+  sourcemap: { client: process.env.SENTRY_AUTH_TOKEN ? 'hidden' : false },
   alias: {
     '@playplus/shared': sharedEntry,
   },

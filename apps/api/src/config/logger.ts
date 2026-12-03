@@ -7,9 +7,61 @@ export function isDevelopmentLogger(): boolean {
   return env.NODE_ENV === 'development';
 }
 
-function createPinoOptions(): LoggerOptions | true {
+// O que nunca pode chegar ao log: cabeçalhos com credencial e campos com segredo em objetos
+// logados (`{ err }`, `{ user }`, corpo de job). O censor mantém a chave — dá para ver que havia
+// um token, não qual.
+export const LOG_REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'req.headers["x-m2m-token"]',
+  'res.headers["set-cookie"]',
+  '*.password',
+  '*.passwordHash',
+  '*.token',
+  '*.accessToken',
+  '*.refreshToken',
+  '*.secret',
+] as const;
+
+const REDACTED = '[REDACTED]';
+
+// O WebSocket autentica por `?token=` (limitação do browser) e a URL de mídia carrega o token
+// assinado (ADR-007): a URL da requisição é segredo em parte. Sai do log com o valor censurado.
+const SECRET_QUERY_PARAMS = /([?&](?:token|access_token|refresh_token|signature|sig)=)[^&#]*/gi;
+
+export function sanitizeUrl(url: string): string {
+  return url.replace(SECRET_QUERY_PARAMS, `$1${REDACTED}`);
+}
+
+interface LoggableRequest {
+  method?: string;
+  url?: string;
+  hostname?: string;
+  ip?: string;
+}
+
+function serializeRequest(request: LoggableRequest) {
+  return {
+    method: request.method,
+    url: request.url === undefined ? undefined : sanitizeUrl(request.url),
+    hostname: request.hostname,
+    remoteAddress: request.ip,
+  };
+}
+
+const SAFE_LOGGING: LoggerOptions = {
+  redact: { paths: [...LOG_REDACT_PATHS], censor: REDACTED },
+  serializers: { req: serializeRequest },
+};
+
+function createPinoOptions(): LoggerOptions {
+  if (env.NODE_ENV === 'test') {
+    return { level: 'silent' };
+  }
+
   if (isDevelopmentLogger()) {
     return {
+      ...SAFE_LOGGING,
       transport: {
         target: 'pino-pretty',
         options: {
@@ -32,7 +84,7 @@ function createPinoOptions(): LoggerOptions | true {
     };
   }
 
-  return true;
+  return SAFE_LOGGING;
 }
 
 export function createLoggerConfig(): FastifyServerOptions['logger'] {
@@ -43,8 +95,7 @@ let infraLogger: Logger | undefined;
 
 export function getInfraLogger(): Logger {
   if (!infraLogger) {
-    const options = createPinoOptions();
-    infraLogger = options === true ? pino() : pino(options);
+    infraLogger = pino(createPinoOptions());
   }
 
   return infraLogger;

@@ -7,7 +7,14 @@ const optionalNonEmptyString = z.preprocess(
   z.string().min(1).optional(),
 );
 
-const envSchema = z.object({
+const DISTINCT_SECRETS = [
+  'JWT_SECRET',
+  'MEDIA_TOKEN_SECRET',
+  'DELEGATION_JWT_SECRET',
+  'M2M_SERVICE_TOKEN',
+] as const;
+
+export const envSchema = z.object({
   DATABASE_URL: z
     .string()
     .min(1)
@@ -49,6 +56,26 @@ const envSchema = z.object({
     z.url().optional(),
   ),
   VIDEO_STALE_MINUTES: z.coerce.number().int().positive().default(120),
+  SENTRY_DSN: z.preprocess(
+    value => (value === '' || value === undefined ? undefined : value),
+    z.url().optional(),
+  ),
+  SENTRY_RELEASE: optionalNonEmptyString,
+}).superRefine((value, ctx) => {
+  // Cada segredo assina uma coisa diferente. Se dois forem iguais, quem tem um token de um tipo
+  // forja o outro (um access token vira token de mídia, um token de delegação vira sessão).
+  const vistos = new Map<string, string>();
+  for (const chave of DISTINCT_SECRETS) {
+    const outra = vistos.get(value[chave]);
+    if (outra !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [chave],
+        message: `precisa ser diferente de ${outra} — gere um segredo próprio`,
+      });
+    }
+    vistos.set(value[chave], chave);
+  }
 });
 
 type Env = z.infer<typeof envSchema>;

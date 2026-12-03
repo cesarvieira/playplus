@@ -7,6 +7,8 @@ export default mergeConfig(
     test: {
       name: '@playplus/worker',
       setupFiles: ['./src/test/setup-env.ts'],
+      // Valkey real (testcontainers) tem suíte própria: vitest.int.config.ts.
+      exclude: ['**/node_modules/**', '**/*.int.test.ts'],
     },
   }),
 );

@@ -124,4 +124,7 @@ Baseline técnica: [`docs/stack.md`](stack.md).
 `docs/especificacoes/_rascunho-preator/` (vieram do preator; viram issues ou EFs).
 **O que está quebrado e conhecido:**
 
-- os testes usam dublês de banco, Valkey e storage — o gate não pega migration que não aplica.
+- quase todos os testes usam dublês de banco, Valkey e storage, de propósito. O que só um serviço
+  real prova tem suíte própria e mínima: `pnpm test:db` (Postgres via PGlite, no pre-push) e
+  `pnpm test:int` (Valkey via testcontainers, no modo completo). Storage (Garage/R2) e FFmpeg
+  ainda não têm teste real.

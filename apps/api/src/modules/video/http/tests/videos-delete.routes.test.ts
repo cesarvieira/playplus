@@ -1,7 +1,7 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ERROR_CODE, USER_ROLE, VideoNotFoundError } from '@playplus/shared';
+import { ERROR_CODES, USER_ROLE, VideoNotFoundError } from '@playplus/shared';
 
 const deleteExecute = vi.hoisted(() => vi.fn());
 
@@ -163,7 +163,7 @@ describe('DELETE /v1/videos/:id', () => {
 
     expect(response.statusCode).toBe(403);
     expect(response.json()).toEqual({
-      error: { code: ERROR_CODE.FORBIDDEN, message: expect.any(String) },
+      error: { code: ERROR_CODES.FORBIDDEN, message: expect.any(String) },
     });
   });
 

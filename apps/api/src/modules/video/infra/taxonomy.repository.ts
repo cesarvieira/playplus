@@ -1,7 +1,6 @@
 import { inArray, asc, eq } from 'drizzle-orm';
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type { Database } from '#infra/database/database';
 
-import type * as schema from '#infra/database/schema';
 import { actors } from '#infra/database/schema/actors';
 import { directors } from '#infra/database/schema/directors';
 import { genres } from '#infra/database/schema/genres';
@@ -23,9 +22,9 @@ export interface GenreRecord {
  * tags/genres deduplicam por `slug`, directors/actors por `name`.
  */
 export class TaxonomyRepository {
-  private readonly db: PostgresJsDatabase<typeof schema>;
+  private readonly db: Database;
 
-  constructor(db: PostgresJsDatabase<typeof schema>) {
+  constructor(db: Database) {
     this.db = db;
   }
 

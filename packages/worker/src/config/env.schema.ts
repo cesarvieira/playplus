@@ -24,6 +24,10 @@ export const workerEnvSchema = z.object({
     value => (value === '' || value === undefined ? undefined : value),
     z.url().optional(),
   ),
+  SENTRY_RELEASE: z.preprocess(
+    value => (value === '' || value === undefined ? undefined : value),
+    z.string().min(1).optional(),
+  ),
 });
 
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;

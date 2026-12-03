@@ -1,6 +1,6 @@
 import Fastify, { type FastifyRequest } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ERROR_CODE, USER_ROLE } from '@playplus/shared';
+import { ERROR_CODES, USER_ROLE } from '@playplus/shared';
 
 import { DelegationJwtService } from '#modules/user/infra/delegation-jwt.service';
 import { JwtService } from '#modules/user/infra/jwt.service';
@@ -130,7 +130,7 @@ describe('createAuthenticateMiddleware', () => {
     expect(response.statusCode).toBe(401);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.UNAUTHORIZED,
+        code: ERROR_CODES.UNAUTHORIZED,
         message: 'Não autorizado',
       },
     });
@@ -146,7 +146,7 @@ describe('createAuthenticateMiddleware', () => {
     expect(response.statusCode).toBe(401);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.UNAUTHORIZED,
+        code: ERROR_CODES.UNAUTHORIZED,
         message: 'Não autorizado',
       },
     });

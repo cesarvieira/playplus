@@ -46,3 +46,4 @@ export {
 } from './domain/video-status.transitions.ts';
 
 export { getAvatarUrl } from './avatar/avatar.ts';
+export { waitFor, type WaitForOptions } from './retry/wait-for.ts';

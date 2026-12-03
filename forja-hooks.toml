@@ -33,8 +33,12 @@ back = '^(apps/api|packages/(shared|worker))/|^(package\.json|pnpm-lock\.yaml|pn
 fronts = '^apps/(web|admin)/|^packages/shared/|^(package\.json|pnpm-lock\.yaml)$'
 # O que decide se o ambiente sobe do zero: compose, env, migrations, subida da api e do worker.
 dev = '^(docker-compose\.yml|\.env\.example|scripts/(dev-do-zero\.sh|compose\.zero\.yml))$|^apps/api/(drizzle|src/(config|infra|server\.ts))|^packages/worker/src/(config|infra|index\.ts)|^(package\.json|pnpm-lock\.yaml)$'
+# Rotas da api e quem as chama: o contrato de caminhos.
+contrato = '^apps/api/src/.*(routes|plugin)\.ts$|^apps/(web|admin)/(app|server)/|^scripts/contrato-rotas\.mjs$'
+# A fila de transcodificação: produtor (api), consumidor (worker) e o contrato no shared.
+fila = '^apps/api/src/modules/video/infra/transcode|^packages/worker/src/(infra|jobs)/|^packages/shared/src/(enums/video-queue|dtos/transcode)|^(apps/api|packages/worker)/vitest\.int\.config\.ts$'
 # O que muda o schema do banco ou como ele é migrado/semeado.
-migrations = '^apps/api/(drizzle|src/infra/database)/|^scripts/upgrade-com-dado\.sh$'
+migrations = '^apps/api/(drizzle|src/infra/database)/|^scripts/(upgrade-com-dado|guarda-migrations)\.sh$'
 # Do prettier neste repositório: ts/vue/css são do eslint (.prettierignore, .lintstagedrc.json).
 formatavel = { regex = '^(?!forja/|docs/especificacoes/_rascunho-preator/).*\.(json|md|ya?ml)$', sem_removidos = true }
 
@@ -148,8 +152,9 @@ comando = ["pnpm", "exec", "turbo", "run", "build", "--filter=@playplus/shared",
 fp      = ["apps/api", "packages", "package.json", "pnpm-lock.yaml", "turbo.json", "tsconfig.base.json"]
 dica    = "pnpm exec turbo run build --filter=@playplus/api --filter=@playplus/worker"
 
-# ⚠️ Os testes usam dublês de banco, Valkey e storage (rotas via app.inject): provam fiação de
-# HTTP, não migration que aplica. Teste com Postgres real é a próxima etapa (docs/CONTEXT.md).
+# A suíte principal, com dublês de banco, Valkey e storage (rotas via app.inject): rápida, e é
+# onde mora quase todo teste. O que só um serviço real prova está em `testes-db` (Postgres via
+# PGlite) e `testes-integracao` (Valkey via testcontainers), abaixo.
 [[pre_push.etapa]]
 id               = "testes"
 trilha           = "testes"
@@ -159,6 +164,66 @@ comando          = ["pnpm", "test"]
 fp               = ["apps", "packages", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.base.json", "vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
 minimo_de_testes = 1
 dica             = "pnpm test"
+
+# Postgres REAL, sem Docker: PGlite em processo com as migrations de produção. O mínimo que um
+# dublê não prova (constraint, ON CONFLICT, cascata, migration aplicando num banco vazio) — os
+# `*.db.test.ts`. Todo o resto fica nos testes com dublê de `testes`.
+[[pre_push.etapa]]
+id               = "testes-db"
+trilha           = "testes"
+quando           = "back"
+depende          = ["dependencias"]
+comando          = ["pnpm", "test:db"]
+fp               = ["apps/api", "packages/shared", "package.json", "pnpm-lock.yaml", "turbo.json", "vitest.shared.node.ts"]
+minimo_de_testes = 1
+dica             = "pnpm test:db"
+
+# Todo método + caminho que web e admin chamam existe na api (estático, sem subir nada).
+[[pre_push.etapa]]
+id      = "contrato-rotas"
+trilha  = "qualidade"
+quando  = "contrato"
+comando = ["node", "scripts/contrato-rotas.mjs"]
+fp      = ["apps/api/src", "apps/web/app", "apps/web/server", "apps/admin/app", "apps/admin/server", "scripts/contrato-rotas.mjs"]
+motivo  = { 1 = "front chama rota que a api não declara" }
+dica    = "node scripts/contrato-rotas.mjs"
+
+# O schema mudou e ninguém gerou a migration: produção não recebe a mudança.
+[[pre_push.etapa]]
+id      = "migrations-deriva"
+trilha  = "banco"
+quando  = "migrations"
+depende = ["dependencias"]
+comando = ["bash", "scripts/guarda-migrations.sh", "deriva"]
+fp      = ["apps/api/drizzle", "apps/api/src/infra/database", "scripts/guarda-migrations.sh", "pnpm-lock.yaml"]
+motivo  = { 1 = "schema mudou sem migration", 2 = "o drizzle-kit não conseguiu carregar o schema" }
+dica    = "bash scripts/guarda-migrations.sh deriva"
+corrige = "pnpm --filter @playplus/api db:generate"
+
+# Migration nova que apaga ou reescreve dado exige `-- fase-de-contracao: <motivo>`
+# (expandir → migrar o código → contrair, em releases separadas).
+[[pre_push.etapa]]
+id      = "migrations-contracao"
+trilha  = "banco"
+quando  = "migrations"
+comando = ["bash", "scripts/guarda-migrations.sh", "contracao"]
+fp      = ["apps/api/drizzle", "scripts/guarda-migrations.sh"]
+motivo  = { 1 = "migration destrutiva sem o marcador de fase de contração" }
+dica    = "bash scripts/guarda-migrations.sh contracao"
+
+# Valkey + BullMQ REAIS (testcontainers): a fila deduplica pelo jobId do shared (ADR-005) e o job
+# que a api publica é o que o worker consome. Só no modo completo: precisa de Docker.
+[[pre_push.etapa]]
+id               = "testes-integracao"
+trilha           = "banco"
+quando           = "fila"
+depende          = ["dependencias"]
+comando          = ["pnpm", "test:int"]
+fp               = ["apps/api/src/modules/video/infra", "packages/worker/src/infra", "packages/worker/src/jobs", "packages/shared/src", "apps/api/vitest.int.config.ts", "packages/worker/vitest.int.config.ts", "pnpm-lock.yaml"]
+somente_completo = true
+exclusiva        = "docker"
+minimo_de_testes = 1
+dica             = "pnpm test:int   (precisa de Docker)"
 
 # `nuxt build` de web e admin (SSR + cliente): minutos, então só quando um front ou o shared
 # mudou, e com trava entre worktrees.

@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ERROR_CODE, USER_ROLE } from '@playplus/shared';
+import { ERROR_CODES, USER_ROLE } from '@playplus/shared';
 
 import { DelegationJwtService } from '#modules/user/infra/delegation-jwt.service';
 import { JwtService } from '#modules/user/infra/jwt.service';
@@ -81,7 +81,7 @@ describe('requireRole', () => {
     expect(response.statusCode).toBe(403);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.FORBIDDEN,
+        code: ERROR_CODES.FORBIDDEN,
         message: 'Acesso negado',
       },
     });

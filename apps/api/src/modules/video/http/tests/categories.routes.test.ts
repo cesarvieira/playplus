@@ -1,7 +1,7 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CategoryAlreadyExistsError, ERROR_CODE, USER_ROLE } from '@playplus/shared';
+import { CategoryAlreadyExistsError, ERROR_CODES, USER_ROLE } from '@playplus/shared';
 
 const listExecute = vi.hoisted(() => vi.fn());
 const createExecute = vi.hoisted(() => vi.fn());
@@ -200,7 +200,7 @@ describe('POST /v1/categories', () => {
 
     expect(response.statusCode).toBe(409);
     expect(response.json()).toEqual({
-      error: { code: ERROR_CODE.CATEGORY_ALREADY_EXISTS, message: expect.any(String) },
+      error: { code: ERROR_CODES.CATEGORY_ALREADY_EXISTS, message: expect.any(String) },
     });
   });
 });

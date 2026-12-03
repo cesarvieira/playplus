@@ -1,7 +1,7 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ERROR_CODE, USER_ROLE, VIDEO_STATUS } from '@playplus/shared';
+import { ERROR_CODES, USER_ROLE, VIDEO_STATUS } from '@playplus/shared';
 
 const execute = vi.hoisted(() => vi.fn());
 
@@ -123,7 +123,7 @@ describe('POST /v1/videos', () => {
     expect(response.statusCode).toBe(401);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.UNAUTHORIZED,
+        code: ERROR_CODES.UNAUTHORIZED,
         message: 'Não autorizado',
       },
     });
@@ -141,7 +141,7 @@ describe('POST /v1/videos', () => {
     expect(response.statusCode).toBe(403);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.FORBIDDEN,
+        code: ERROR_CODES.FORBIDDEN,
         message: 'Acesso negado',
       },
     });
@@ -162,7 +162,7 @@ describe('POST /v1/videos', () => {
     expect(response.statusCode).toBe(422);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.VALIDATION_ERROR,
+        code: ERROR_CODES.VALIDATION_ERROR,
         message: expect.any(String),
       },
     });
@@ -183,7 +183,7 @@ describe('POST /v1/videos', () => {
     expect(response.statusCode).toBe(422);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.VALIDATION_ERROR,
+        code: ERROR_CODES.VALIDATION_ERROR,
         message: expect.any(String),
       },
     });

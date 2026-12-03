@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  ERROR_CODE,
+  ERROR_CODES,
   ValidationError,
   VIDEO_STATUS,
   VideoNotFoundError,
@@ -106,7 +106,7 @@ describe('EnqueueTranscodeUseCase', () => {
 
     await expect(useCase.execute(videoId)).rejects.toBeInstanceOf(ValidationError);
     await expect(useCase.execute(videoId)).rejects.toMatchObject({
-      code: ERROR_CODE.VALIDATION_ERROR,
+      code: ERROR_CODES.VALIDATION_ERROR,
       message: 'Upload não concluído',
     });
   });
@@ -130,7 +130,7 @@ describe('EnqueueTranscodeUseCase', () => {
 
     await expect(useCase.execute(videoId)).rejects.toBeInstanceOf(InvalidVideoStatusError);
     await expect(useCase.execute(videoId)).rejects.toMatchObject({
-      code: ERROR_CODE.VIDEO_NOT_READY,
+      code: ERROR_CODES.VIDEO_NOT_READY,
     });
   });
 

@@ -22,6 +22,8 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "test": "turbo run test",
+    "test:db": "turbo run test:db",
+    "test:int": "turbo run test:int --concurrency=1",
     "lint": "turbo run lint lint:root",
     "lint:root": "eslint . --max-warnings 0",
     "typecheck": "turbo run typecheck",

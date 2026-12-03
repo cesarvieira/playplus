@@ -1,7 +1,7 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ERROR_CODE, USER_ROLE, VIDEO_STATUS } from '@playplus/shared';
+import { ERROR_CODES, USER_ROLE, VIDEO_STATUS } from '@playplus/shared';
 
 const listExecute = vi.hoisted(() => vi.fn());
 const getExecute = vi.hoisted(() => vi.fn());
@@ -118,7 +118,7 @@ describe('GET /v1/videos e GET /v1/videos/:id', () => {
 
       expect(response.statusCode).toBe(401);
       expect(response.json()).toEqual({
-        error: { code: ERROR_CODE.UNAUTHORIZED, message: expect.any(String) },
+        error: { code: ERROR_CODES.UNAUTHORIZED, message: expect.any(String) },
       });
     });
 
@@ -343,7 +343,7 @@ describe('GET /v1/videos e GET /v1/videos/:id', () => {
 
       expect(response.statusCode).toBe(404);
       expect(response.json()).toEqual({
-        error: { code: ERROR_CODE.VIDEO_NOT_FOUND, message: expect.any(String) },
+        error: { code: ERROR_CODES.VIDEO_NOT_FOUND, message: expect.any(String) },
       });
     });
   });

@@ -1,7 +1,7 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ERROR_CODE, USER_ROLE, VIDEO_STATUS, buildTranscodeJobId } from '@playplus/shared';
+import { ERROR_CODES, USER_ROLE, VIDEO_STATUS, buildTranscodeJobId } from '@playplus/shared';
 
 const renewExecute = vi.hoisted(() => vi.fn());
 const enqueueExecute = vi.hoisted(() => vi.fn());
@@ -128,7 +128,7 @@ describe('POST /v1/videos/:id/upload-url e /transcode', () => {
       expect(response.statusCode).toBe(401);
       expect(response.json()).toEqual({
         error: {
-          code: ERROR_CODE.UNAUTHORIZED,
+          code: ERROR_CODES.UNAUTHORIZED,
           message: 'Não autorizado',
         },
       });
@@ -145,7 +145,7 @@ describe('POST /v1/videos/:id/upload-url e /transcode', () => {
       expect(response.statusCode).toBe(403);
       expect(response.json()).toEqual({
         error: {
-          code: ERROR_CODE.FORBIDDEN,
+          code: ERROR_CODES.FORBIDDEN,
           message: 'Acesso negado',
         },
       });
@@ -166,7 +166,7 @@ describe('POST /v1/videos/:id/upload-url e /transcode', () => {
       expect(response.statusCode).toBe(409);
       expect(response.json()).toEqual({
         error: {
-          code: ERROR_CODE.VIDEO_NOT_READY,
+          code: ERROR_CODES.VIDEO_NOT_READY,
           message: 'Vídeo não está pending',
         },
       });
@@ -229,7 +229,7 @@ describe('POST /v1/videos/:id/upload-url e /transcode', () => {
       expect(response.statusCode).toBe(422);
       expect(response.json()).toEqual({
         error: {
-          code: ERROR_CODE.VALIDATION_ERROR,
+          code: ERROR_CODES.VALIDATION_ERROR,
           message: 'Upload não concluído',
         },
       });
@@ -248,7 +248,7 @@ describe('POST /v1/videos/:id/upload-url e /transcode', () => {
       expect(response.statusCode).toBe(409);
       expect(response.json()).toEqual({
         error: {
-          code: ERROR_CODE.JOB_ALREADY_QUEUED,
+          code: ERROR_CODES.JOB_ALREADY_QUEUED,
           message: 'Job de transcodificação já enfileirado',
         },
       });

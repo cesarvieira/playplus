@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ERROR_CODE, VIDEO_STATUS, VideoNotFoundError } from '@playplus/shared';
+import { ERROR_CODES, VIDEO_STATUS, VideoNotFoundError } from '@playplus/shared';
 
 import { VideoEntity } from '#modules/video/domain/video.entity';
 import { InvalidVideoStatusError } from '#modules/video/domain/invalid-video-status.error';
@@ -94,7 +94,7 @@ describe('RenewUploadUrlUseCase', () => {
     videoRepository.findById.mockResolvedValue(queuedVideo);
 
     await expect(useCase.execute(videoId)).rejects.toMatchObject({
-      code: ERROR_CODE.VIDEO_NOT_READY,
+      code: ERROR_CODES.VIDEO_NOT_READY,
     });
   });
 });
