@@ -3,7 +3,7 @@
 #   docker build -f apps/web/Dockerfile -t playplus-web .
 # Segredos e URLs do SSR NÃO entram na imagem: são lidos na subida (process.env).
 
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 WORKDIR /repo
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
@@ -28,7 +28,7 @@ RUN --mount=type=secret,id=sentry_auth_token,required=false \
     pnpm --filter @playplus/web build
 
 # Só o .output: o Nitro empacota as dependências de runtime dentro dele.
-FROM node:24-alpine AS runtime
+FROM node:26-alpine AS runtime
 ENV NODE_ENV=production NITRO_PORT=3001 NITRO_HOST=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.output ./.output

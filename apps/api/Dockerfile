@@ -3,7 +3,7 @@
 #   docker build -f apps/api/Dockerfile --target migrate -t playplus-migrate .
 # Alvos: `migrate` (one-shot: dump do banco + migrations) e `runtime` (a api; o padrão).
 
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 WORKDIR /repo
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
@@ -22,7 +22,7 @@ RUN pnpm --filter @playplus/api deploy --prod --ignore-scripts /out \
  && cp -r apps/api/dist /out/dist \
  && cp -r apps/api/drizzle /out/drizzle
 
-FROM node:24-alpine AS producao
+FROM node:26-alpine AS producao
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./

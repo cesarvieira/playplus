@@ -1,7 +1,7 @@
 # Imagem do worker de transcodificação (BullMQ + FFmpeg). Contexto de build = RAIZ do monorepo:
 #   docker build -f packages/worker/Dockerfile -t playplus-worker .
 
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 WORKDIR /repo
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
@@ -17,7 +17,7 @@ RUN pnpm --filter @playplus/shared run build && pnpm --filter @playplus/worker r
 RUN pnpm --filter @playplus/worker deploy --prod --ignore-scripts /out \
  && cp -r packages/worker/dist /out/dist
 
-FROM node:24-alpine AS runtime
+FROM node:26-alpine AS runtime
 ENV NODE_ENV=production
 # O FFmpeg do Alpine (8.x): o worker confere o binário na subida e recusa subir sem ele.
 RUN apk add --no-cache ffmpeg
