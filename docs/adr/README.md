@@ -14,6 +14,7 @@ Registro de decisões arquiteturais do Play+. Numeração sequencial.
 | [ADR-008](./ADR-008-desacoplamento-pacotes-externos.md)           | Desacoplamento de pacotes externos          | Aceito |
 | [ADR-009](./ADR-009-adocao-da-forja.md)                           | Troca do preator pela forja 5.2             | Aceito |
 | [ADR-010](./ADR-010-storage-dev-garage.md)                        | Storage de dev: MinIO → Garage              | Aceito |
+| [ADR-011](./ADR-011-deploy-portainer-e-release-calver.md)         | Deploy no Portainer e release CalVer        | Aceito |
 
 Baseline já decidida em [stack.md](../stack.md) — não duplicar em ADR.
 

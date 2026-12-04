@@ -34,6 +34,8 @@ fronts = '^apps/(web|admin)/|^packages/shared/|^(package\.json|pnpm-lock\.yaml)$
 # O que decide se o ambiente sobe do zero: compose, env, migrations, subida da api e do worker.
 dev = '^(docker-compose\.yml|\.env\.example|scripts/(dev-do-zero\.sh|compose\.zero\.yml))$|^apps/api/(drizzle|src/(config|infra|server\.ts))|^packages/worker/src/(config|infra|index\.ts)|^(package\.json|pnpm-lock\.yaml)$'
 # Rotas da api e quem as chama: o contrato de caminhos.
+# O que vai para a produção: imagens, a stack e os workflows de deploy.
+producao = '(^|/)Dockerfile$|^\.dockerignore$|^docker-compose\.prod\.yml$|^apps/api/docker/|^\.github/workflows/(imagens|deploy)\.yml$|^scripts/release\.sh$'
 adrs = '^docs/adr/|^scripts/checar-adrs\.mjs$'
 contrato = '^apps/api/src/.*(routes|plugin)\.ts$|^apps/(web|admin)/(app|server)/|^scripts/contrato-rotas\.mjs$'
 # A fila de transcodificação: produtor (api), consumidor (worker) e o contrato no shared.
@@ -198,6 +200,17 @@ comando = ["node", "scripts/checar-adrs.mjs"]
 fp      = ["docs/adr", "scripts/checar-adrs.mjs"]
 motivo  = { 1 = "ADR repetido, fora do padrão ou fora do índice" }
 dica    = "node scripts/checar-adrs.mjs"
+
+# A stack de produção interpola (`docker compose config`): variável sem default nem `:?`, chave
+# errada ou YAML quebrado reprovam aqui, e não no Portainer. Valores fictícios — só a forma conta.
+[[pre_push.etapa]]
+id      = "compose-producao"
+trilha  = "qualidade"
+quando  = "producao"
+comando = ["bash", "scripts/checar-compose-prod.sh"]
+fp      = ["docker-compose.prod.yml", "scripts/checar-compose-prod.sh"]
+motivo  = { 1 = "docker-compose.prod.yml não interpola", 2 = "docker ausente" }
+dica    = "bash scripts/checar-compose-prod.sh"
 
 # Todo método + caminho que web e admin chamam existe na api (estático, sem subir nada).
 [[pre_push.etapa]]

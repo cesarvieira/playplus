@@ -25,14 +25,14 @@ playplus/
 
 **Docker Compose dev** (`docker-compose.yml`):
 
-| Serviço | Imagem / build | Porta host |
-|---------|----------------|------------|
-| `postgres` | postgres:16-alpine | 5432 |
-| `valkey` | valkey:8-alpine | 6379 |
-| `minio` | minio/minio | 9000 (API), 9001 (console) |
-| `nginx` | nginx:alpine | 8080 (HLS proxy) |
-| `api` | build `apps/api` | 3000 |
-| `worker` | build `packages/worker` | — |
+| Serviço    | Imagem / build          | Porta host                 |
+| ---------- | ----------------------- | -------------------------- |
+| `postgres` | postgres:16-alpine      | 5432                       |
+| `valkey`   | valkey:8-alpine         | 6379                       |
+| `minio`    | minio/minio             | 9000 (API), 9001 (console) |
+| `nginx`    | nginx:alpine            | 8080 (HLS proxy)           |
+| `api`      | build `apps/api`        | 3000                       |
+| `worker`   | build `packages/worker` | —                          |
 
 `apps/web` e `apps/admin` rodam **fora do Compose** em dev (hot reload Nuxt), apontando para `api` em localhost.
 

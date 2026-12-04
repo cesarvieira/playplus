@@ -18,7 +18,15 @@ export default defineConfig({
       reporter: ['text', 'json-summary'],
       reportOnFailure: true,
       // Pontos de entrada (sobem processo, leem env de verdade) e utilitários de teste.
-      exclude: ['**/tests/**', 'src/test/**', 'src/index.ts', 'src/server.ts', '**/seed/run.ts', '**/*.config.ts'],
+      exclude: [
+        '**/tests/**',
+        'src/test/**',
+        'src/index.ts',
+        'src/server.ts',
+        '**/seed/run.ts',
+        'src/infra/database/migrate.ts',
+        '**/*.config.ts',
+      ],
       // PISO, não meta: nunca baixe um número para o gate passar. Código novo sem teste derruba a
       // cobertura — a resposta é o teste, ou um exclude com o porquê escrito aqui.
       thresholds: {

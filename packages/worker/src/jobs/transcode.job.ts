@@ -45,11 +45,18 @@ const noopEventPublisher: VideoEventPublisher = {
   },
 };
 
-const defaultDeps: ProcessTranscodeJobDeps = {
-  processor: createFfmpegTranscodeProcessor(),
-  videoRepo: videoRepository,
-  eventPublisher: createVideoEventPublisher(),
-};
+// Montadas no primeiro job, não ao importar o módulo: criar o publicador abre a conexão com o
+// Valkey, e um import não pode ter efeito de rede (os testes de unidade importam este arquivo).
+let defaultDeps: ProcessTranscodeJobDeps | undefined;
+
+function getDefaultDeps(): ProcessTranscodeJobDeps {
+  defaultDeps ??= {
+    processor: createFfmpegTranscodeProcessor(),
+    videoRepo: videoRepository,
+    eventPublisher: createVideoEventPublisher(),
+  };
+  return defaultDeps;
+}
 
 function getMaxAttempts(job: Job<TranscodeJobPayload>): number {
   return job.opts.attempts ?? 1;
@@ -77,7 +84,7 @@ function resolveVideoErrorReason(error: unknown): string {
 
 export async function processTranscodeJob(
   job: Job<TranscodeJobPayload>,
-  deps: ProcessTranscodeJobDeps = defaultDeps,
+  deps: ProcessTranscodeJobDeps = getDefaultDeps(),
 ): Promise<void> {
   const parsed = transcodeJobPayloadSchema.safeParse(job.data);
 

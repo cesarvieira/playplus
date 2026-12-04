@@ -95,7 +95,7 @@ services:
   worker     → BullMQ worker (FFmpeg jobs)
 ```
 
-Em produção: mesmo Compose sem o serviço Garage, apontando para R2 via env vars.
+Em produção: [`docker-compose.prod.yml`](../docker-compose.prod.yml) no Portainer, sem Garage, apontando para o R2 via env vars ([ADR-011](adr/ADR-011-deploy-portainer-e-release-calver.md)).
 
 Em produção, como o SSR fala com a API pela rede interna do Compose, defina `NUXT_API_INTERNAL_BASE_URL=http://api:3000/v1` (o default `127.0.0.1` só vale quando os apps rodam no host, como em dev).
 

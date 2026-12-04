@@ -95,4 +95,26 @@ describe('GET /v1/health', () => {
       valkey: HEALTH_CHECK_STATUS.ERROR,
     });
   });
+
+  it('devolve a versão no ar (APP_VERSION) — é ela que o deploy confere', async () => {
+    pingDatabase.mockResolvedValue(undefined);
+    pingValkey.mockResolvedValue(undefined);
+    vi.stubEnv('APP_VERSION', 'v2026.12.0');
+
+    const response = await app.inject({ method: 'GET', url: '/v1/health' });
+
+    expect(response.json().version).toBe('v2026.12.0');
+    vi.unstubAllEnvs();
+  });
+
+  it('sem APP_VERSION (fora da imagem) responde dev', async () => {
+    pingDatabase.mockResolvedValue(undefined);
+    pingValkey.mockResolvedValue(undefined);
+    vi.stubEnv('APP_VERSION', '');
+
+    const response = await app.inject({ method: 'GET', url: '/v1/health' });
+
+    expect(response.json().version).toBe('dev');
+    vi.unstubAllEnvs();
+  });
 });

@@ -5,8 +5,9 @@ import { pingValkey } from '#infra/valkey/client';
 
 const healthResponseSchema = {
   type: 'object',
-  required: ['status', 'timestamp', 'checks'],
+  required: ['status', 'version', 'timestamp', 'checks'],
   properties: {
+    version: { type: 'string' },
     status: { type: 'string', enum: [HEALTH_STATUS.OK, HEALTH_STATUS.DEGRADED] },
     timestamp: { type: 'string', format: 'date-time' },
     checks: {
@@ -57,6 +58,8 @@ export default async function healthRoutes(fastify: FastifyInstance): Promise<vo
 
       const body: HealthResponseDto = {
         status: isHealthy ? HEALTH_STATUS.OK : HEALTH_STATUS.DEGRADED,
+        // Lida da variável a cada chamada (não do env.ts): o /health não pode depender do resto da config.
+        version: process.env.APP_VERSION || 'dev',
         timestamp: new Date().toISOString(),
         checks,
       };

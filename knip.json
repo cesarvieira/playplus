@@ -9,7 +9,12 @@
       "entry": ["scripts/por-pacote.mjs", "scripts/contrato-rotas.mjs", "scripts/checar-adrs.mjs"]
     },
     "apps/api": {
-      "entry": ["src/index.ts"],
+      "entry": [
+        "src/index.ts",
+        "src/server.ts",
+        "src/infra/database/migrate.ts",
+        "src/infra/database/seed/run.ts"
+      ],
       "project": ["src/**/*.ts"],
       "vitest": {
         "config": ["vitest.config.ts", "vitest.db.config.ts", "vitest.int.config.ts"]

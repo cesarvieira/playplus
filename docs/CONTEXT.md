@@ -30,14 +30,14 @@ Não é multi-tenant nem serviço público em escala.
 > Os _comandos_ de build, teste e prova vivem em `forja-hooks.toml`; o _onde_ em `forja-perfil.sh`.
 > Justificativas de cada escolha: [`docs/stack.md`](stack.md).
 
-| Camada         | Tecnologia                                                              | Observação                                                        |
-| -------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Backend        | Fastify (TS) — `apps/api`                                               | DDD por módulo: `domain/ application/ infra/ http/`               |
-| Frontend       | Nuxt 4 + Vue 3 + Tailwind 4 — `apps/web` (:3001) e `apps/admin` (:3002) | dois fronts; o perfil só declara `apps/web` em `FRONT_DIR`        |
-| Banco          | PostgreSQL (Docker no VPS) + drizzle                                    | migrations em `apps/api/drizzle/`                                 |
-| Fila / eventos | BullMQ + Valkey; worker→API por pub/sub Valkey                          | worker é processo independente (`packages/worker`, FFmpeg)        |
-| Infra          | Docker Compose no VPS; Caddy; Cloudflare CDN                            | dev: Garage (ADR-010) + Caddy; prod: R2 + Cloudflare              |
-| Contratos      | `packages/shared`                                                       | tipos, DTOs, enums, erros e wrappers finos (ADR-008) — sem lógica |
+| Camada         | Tecnologia                                                                | Observação                                                                                      |
+| -------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Backend        | Fastify (TS) — `apps/api`                                                 | DDD por módulo: `domain/ application/ infra/ http/`                                             |
+| Frontend       | Nuxt 4 + Vue 3 + Tailwind 4 — `apps/web` (:3001) e `apps/admin` (:3002)   | dois fronts; o perfil só declara `apps/web` em `FRONT_DIR`                                      |
+| Banco          | PostgreSQL (Docker no VPS) + drizzle                                      | migrations em `apps/api/drizzle/`                                                               |
+| Fila / eventos | BullMQ + Valkey; worker→API por pub/sub Valkey                            | worker é processo independente (`packages/worker`, FFmpeg)                                      |
+| Infra          | Portainer EE (Docker de um nó) + Traefik; Cloudflare R2 + Worker de mídia | dev: Garage (ADR-010) + Caddy; prod: `docker-compose.prod.yml`, deploy por tag CalVer (ADR-011) |
+| Contratos      | `packages/shared`                                                         | tipos, DTOs, enums, erros e wrappers finos (ADR-008) — sem lógica                               |
 
 **Integrações externas:**
 
