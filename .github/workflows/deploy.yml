@@ -44,7 +44,7 @@ jobs:
             exit 1
           fi
           echo "versao=$VERSAO" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: ${{ github.event_name == 'push' }}
         with:
           fetch-depth: 0
@@ -120,7 +120,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       # As notas são a mensagem da tag anotada, escrita pelo scripts/release.sh.
