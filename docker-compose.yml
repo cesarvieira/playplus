@@ -36,7 +36,7 @@ services:
   #   3902 → website mode: leitura SEM assinatura, só para o Caddy (atrás do forward_auth)
   #   3903 → API admin, só para o garage-ui
   garage:
-    image: dxflrs/garage:v2.5.0
+    image: dxflrs/garage:v2.6.0
     command: ['/garage', 'server', '--single-node', '--default-bucket']
     environment:
       # 32 bytes em hex; fixture local, nó único sem réplica.
@@ -70,7 +70,7 @@ services:
   # e sempre depois do gate. Em PRODUÇÃO isto NÃO existe: o R2 é privado e o único leitor é o
   # Worker (infra/media-gate). Não replicar no R2.
   garage-init:
-    image: dxflrs/garage:v2.5.0
+    image: dxflrs/garage:v2.6.0
     command: ['/garage', 'bucket', 'website', '--allow', '${STORAGE_BUCKET:-playplus}']
     network_mode: service:garage
     environment:
