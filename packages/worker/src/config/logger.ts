@@ -10,6 +10,12 @@ function isDevelopmentLogger(): boolean {
   return env.NODE_ENV === 'development';
 }
 
+// Campos com segredo em objetos logados (erro do driver com a connection string, payload de job).
+const REDACT = {
+  paths: ['*.password', '*.token', '*.secret', '*.accessKeyId', '*.secretAccessKey', '*.connectionString'],
+  censor: '[REDACTED]',
+};
+
 function createDevelopmentLogger(): Logger {
   const pinoPretty = require('pino-pretty') as (options: {
     translateTime: string;
@@ -19,6 +25,7 @@ function createDevelopmentLogger(): Logger {
 
   return pino(
     {
+      redact: REDACT,
       hooks: {
         logMethod(inputArgs, method) {
           const message = inputArgs.find((arg): arg is string => typeof arg === 'string');
@@ -43,7 +50,11 @@ let loggerInstance: Logger | undefined;
 
 function getLogger(): Logger {
   if (!loggerInstance) {
-    loggerInstance = isDevelopmentLogger() ? createDevelopmentLogger() : pino();
+    if (env.NODE_ENV === 'test') {
+      loggerInstance = pino({ level: 'silent' });
+    } else {
+      loggerInstance = isDevelopmentLogger() ? createDevelopmentLogger() : pino({ redact: REDACT });
+    }
   }
 
   return loggerInstance;

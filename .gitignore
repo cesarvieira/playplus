@@ -7,13 +7,13 @@ coverage
 .output
 certs/
 
-# >>> preator >>>
+# >>> forja >>>
 # Acrescentado por adocao/instalar.sh. Edite à vontade; para atualizar,
 # remova este bloco (até a marca de fim) e rode o instalador de novo.
-# .gitignore — projeto que adota o Preator
+# .gitignore — projeto que adota a Forja
 #
 # Copiado pelo instalador. Se o projeto já tinha um .gitignore, o bloco do
-# Preator é ACRESCENTADO no fim, entre marcadores, em vez de sobrescrever.
+# Forja é ACRESCENTADO no fim, entre marcadores, em vez de sobrescrever.
 #
 # O critério: versione o que o TIME precisa; ignore o que a MÁQUINA refaz.
 
@@ -21,7 +21,7 @@ certs/
 # ⛔ SEGREDO — antes de tudo, porque é o que não tem volta
 # ---------------------------------------------------------------------------
 # Um segredo commitado continua no histórico depois de removido do arquivo.
-# O hook de pre-commit instalado pelo Preator bloqueia o óbvio; isto é a
+# O hook de pre-commit instalado pelo Forja bloqueia o óbvio; isto é a
 # segunda camada, não a única.
 .env
 .env.*
@@ -35,20 +35,21 @@ appsettings.*.Local.json
 credentials.*
 
 # ---------------------------------------------------------------------------
-# GERADO PELO PREATOR — a máquina refaz; versionar só cria divergência
+# GERADO PELO FORJA — a máquina refaz; versionar só cria divergência
 # ---------------------------------------------------------------------------
 # A config do orquestrador é LOCAL de cada máquina: ela declara qual plataforma
 # de IA aquele operador tem instalada e autenticada. Ver
-# preator/esteira/motor/INSTALAR.md.
+# forja/esteira/motor/INSTALAR.md.
 # Ancorados na raiz (`/`): sem a barra, o git casa o nome em QUALQUER
 # profundidade — e um `skills.lock` de outra ferramenta sumiria sem ninguém
 # pedir.
 /orquestrador.yaml
 /skills.lock
 
-# Workspace local da Fábrica: memória do condutor, noturno, cache, rastros,
-# tokens de sessão e worktrees do fan-out. Mora sob o overlay em tmp/ — o
-# overlay em si (.preator/) continua versionado; só o tmp é da máquina.
+# Workspace local da Forja: memória do condutor, noturno, cache, rastros,
+# tokens de sessão e worktrees do fan-out. Mora em `$MOTOR` (padrão `.tmp/`); o
+# conhecimento do projeto (docs/, .agents/skills/) continua versionado — só o workspace é da máquina.
+# Projeto no layout legado (OVERLAY=".forja") ignora `/.forja/tmp/` em vez de `/.tmp/`.
 #
 # O que mora aqui, medido num projeto real: dezenas de MB, com chave privada,
 # segredo de JWT, token de sessão, PIDs, logs, SQLite que muda a cada execução
@@ -56,25 +57,30 @@ credentials.*
 #
 # **Ignora a pasta inteira, sem exceção.** Lista de exceções envelhece; o
 # default não. A fonte da fila é o GitHub Issues — nada aqui precisa de exceção.
-/.preator/tmp/
+/.tmp/
 
 # O carimbo do gate: é por execução, e vale só na máquina que o produziu.
 # Versioná-lo seria transformar um veredito local em declaração de "pronto" —
-# exatamente o que o Preator existe para impedir.
+# exatamente o que a Forja existe para impedir.
 /.prova-comportamento.json
+/.prova-pre-push.json
+
+# O carimbo da revisão de diff — e o relatório inteiro dentro dele, que o
+# carimbar-issue.sh leva ao PR. Mesmo motivo: veredito de uma execução.
+/.revisao-de-diff.json
 
 # ---------------------------------------------------------------------------
 # ✅ O QUE **NÃO** SE IGNORA — está aqui para você não ignorar por engano
 # ---------------------------------------------------------------------------
-#   preator-perfil.sh   o contrato com a fábrica. É do time, não da máquina.
-#   .preator/           o overlay: CONTEXT, convenções, negócio, playbooks.
-#                       É o conhecimento do projeto — a parte mais valiosa.
-#                       Exceção: .preator/tmp/ (acima) — workspace local da máquina.
+#   forja-perfil.sh   o contrato com a fábrica. É do time, não da máquina.
+#   docs/ e .agents/skills/   o conhecimento do projeto: CONTEXT, ADRs, EFs, playbooks,
+#                       skills de formato e de negócio. É a parte mais valiosa.
+#                       (Legado: a pasta do OVERLAY, menos o tmp/ ignorado acima.)
 #   .github/            o formulário de história e o workflow de labels — é
 #                       por ali que a fila entra.
 #   .githooks/          o portão local; cada um roda o instalador para apontar
 #                       o core.hooksPath, mas o hook em si é compartilhado.
-#   .gitmodules, preator/   o submódulo e o commit em que ele está pinado.
+#   .gitmodules, forja/   o submódulo e o commit em que ele está pinado.
 
 # ---------------------------------------------------------------------------
 # SISTEMA E EDITOR
@@ -91,7 +97,7 @@ $RECYCLE.BIN/
 # ---------------------------------------------------------------------------
 # STACK — descomente o bloco da sua quando escolher
 # ---------------------------------------------------------------------------
-# A fábrica não presume stack: ela pergunta ao preator-perfil.sh. Aqui vale o
+# A fábrica não presume stack: ela pergunta ao forja-perfil.sh. Aqui vale o
 # mesmo — nada está ligado por padrão, para o arquivo não mentir sobre o que
 # o projeto é.
 
@@ -134,4 +140,4 @@ $RECYCLE.BIN/
 # .terraform/
 # *.tfstate
 # *.tfstate.*
-# <<< preator <<<
+# <<< forja <<<

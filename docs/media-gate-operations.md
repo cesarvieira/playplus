@@ -9,7 +9,7 @@ Origin privado + token HMAC curto (`?t=`) validado na borda antes de servir.
 | ---------------- | ---------------------------------------------------------------------------------------- | --------------------------------------- |
 | Emissor do token | API (`apps/api/src/infra/media/media-token.ts`)                                          | idem                                    |
 | Gate (validador) | Caddy `forward_auth` → `GET /v1/media/verify`                                            | Cloudflare Worker (`infra/media-gate/`) |
-| Origin           | MinIO (anonymous atrás do gate)                                                          | R2 **privado** (só o Worker lê)         |
+| Origin           | Garage, website mode atrás do gate (ADR-010)                                             | R2 **privado** (só o Worker lê)         |
 | Player           | loader do hls.js reanexa `?t=` a cada segmento (`apps/web/app/composables/usePlayer.ts`) | idem                                    |
 
 `MEDIA_TOKEN_SECRET` **precisa ser o mesmo** na API e no gate. Rotacionar o secret
@@ -53,7 +53,7 @@ curl -s -o /dev/null -w '%{http_code}\n' "$CDN/videos/$videoId/hls/master.m3u8?t
 #    domain ligado direto ao bucket.
 ```
 
-### Manual — dev (Caddy forward_auth sobre MinIO)
+### Manual — dev (Caddy forward_auth sobre o Garage)
 
 ```sh
 # Sem token, pelo host gateado → 403
@@ -62,9 +62,10 @@ curl -sk -o /dev/null -w '%{http_code}\n' "https://storage.playplus.localhost/pl
 curl -sk -o /dev/null -w '%{http_code}\n' "https://storage.playplus.localhost/playplus/videos/$videoId/hls/master.m3u8?t=$TOKEN" # 200
 ```
 
-> Em dev o MinIO permanece anonymous-download **por trás do gate** (o Caddy não
-> assina SigV4). A proteção real de produção é o R2 privado + Worker. A porta 9000
-> exposta é conveniência local, não superfície de produção.
+> Em dev o Garage serve leitura sem assinatura pelo **website mode** (porta 3902), e só
+> o Caddy o alcança, depois do gate (o Caddy não assina SigV4). A porta 3900 publicada
+> no host é a API S3 e exige assinatura. A proteção real de produção é o R2 privado +
+> Worker. Ver [ADR-010](adr/ADR-010-storage-dev-garage.md).
 
 ## Limitação conhecida — iOS Safari (HLS nativo)
 

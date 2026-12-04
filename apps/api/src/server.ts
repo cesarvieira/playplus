@@ -2,17 +2,19 @@ import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
-import { RateLimitedError } from '@playplus/shared';
+import { RateLimitedError, waitFor, type WaitForOptions } from '@playplus/shared';
 
 import { env } from './config/env.ts';
+import { flushSentry, initSentry } from './config/sentry.ts';
 import {
   createListenTextResolver,
   createLoggerConfig,
   isDevelopmentLogger,
+  sanitizeUrl,
 } from './config/logger.ts';
 import { resolveCorsOrigin } from './http/cors-origins.ts';
-import { closeDatabase } from './infra/database/client.ts';
-import { closeValkey, valkey } from './infra/valkey/client.ts';
+import { closeDatabase, pingDatabase } from './infra/database/client.ts';
+import { closeValkey, pingValkey, valkey } from './infra/valkey/client.ts';
 import { closeTranscodeQueue } from './modules/video/infra/transcode.queue.ts';
 import errorHandlerPlugin from './http/plugins/error-handler.ts';
 import authCorsPlugin from './http/plugins/auth-cors.plugin.ts';
@@ -34,7 +36,7 @@ export async function buildServer() {
   if (isDevelopmentLogger()) {
     fastify.addHook('onResponse', (request, reply, done) => {
       fastify.log.info(
-        `${request.method} ${request.url} ${reply.statusCode} ${Math.round(reply.elapsedTime)}ms`,
+        `${request.method} ${sanitizeUrl(request.url)} ${reply.statusCode} ${Math.round(reply.elapsedTime)}ms`,
       );
       done();
     });
@@ -51,7 +53,7 @@ export async function buildServer() {
   //
   // errorResponseBuilder: por padrão o @fastify/rate-limit dá `throw` num
   // Error puro (sem `.code`) quando o limite estoura. O errorHandlerPlugin
-  // deste projeto só reconhece erros com `.code` de ERROR_CODE — sem isso,
+  // deste projeto só reconhece erros com `.code` de ERROR_CODES — sem isso,
   // um 429 vira 500 "Erro interno do servidor" e polui o log de erro com
   // algo que é, na verdade, o rate limit funcionando como esperado.
   // Devolvendo um RateLimitedError aqui, o error handler já sabe mapear
@@ -86,6 +88,7 @@ export async function buildServer() {
 }
 
 async function start(): Promise<void> {
+  initSentry();
   const server = await buildServer();
   let isShuttingDown = false;
 
@@ -102,6 +105,7 @@ async function start(): Promise<void> {
       await closeTranscodeQueue();
       await closeDatabase();
       await closeValkey();
+      await flushSentry();
       process.exit(0);
     } catch (error) {
       server.log.error(error);
@@ -116,6 +120,20 @@ async function start(): Promise<void> {
   process.once('SIGINT', () => {
     void shutdown('SIGINT');
   });
+
+  // Postgres e Valkey podem estar subindo junto (deploy, reboot do VPS): espera com backoff em
+  // vez de aceitar tráfego que só daria 500, ou de morrer no primeiro "connection refused".
+  try {
+    const onRetry: WaitForOptions['onRetry'] = ({ name, attempt, delayMs, error }) => {
+      server.log.warn({ err: error, attempt, delayMs }, `${name} ainda não respondeu — tentando de novo`);
+    };
+    await waitFor('PostgreSQL', pingDatabase, { onRetry });
+    await waitFor('Valkey', pingValkey, { onRetry });
+  } catch (error) {
+    server.log.error({ err: error }, 'Dependência não respondeu — encerrando');
+    await flushSentry();
+    process.exit(1);
+  }
 
   try {
     await server.listen({

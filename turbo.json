@@ -1,5 +1,13 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "tsconfig.base.json",
+    "vitest.shared.node.ts",
+    "vitest.shared.nuxt.ts",
+    "eslint.shared.mjs",
+    "eslint.shared.nuxt.mjs",
+    "eslint.shared.rules.mjs"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -12,6 +20,12 @@
     },
     "test": {
       "outputs": ["coverage/**"]
+    },
+    "test:db": {
+      "outputs": []
+    },
+    "test:int": {
+      "cache": false
     },
     "lint": {},
     "typecheck": {

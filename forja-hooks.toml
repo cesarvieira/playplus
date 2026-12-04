@@ -1,0 +1,360 @@
+# ============================================================================
+# forja-hooks.toml — O QUE o pre-commit, o pre-push e o gate da tarefa do Play+ rodam.
+#
+# COMO as etapas rodam (trilhas em paralelo, carimbo compartilhado entre worktrees, quadro,
+# veredito) é do motor da forja: forja/esteira/ferramentas/hooks/README.md.
+#
+# Princípio: o commit CORRIGE, o push CONFERE.
+#   pre-commit → guarda (segredo, marcador) + lint-staged, que corrige e estagia;
+#   pre-push   → a prova completa do repositório (lint, tipos, build, testes, knip) mais a
+#                formatação dos .json/.md/.yml do range;
+#   gate       → a prova leve de cada tarefa do /forja, antes do merge na branch da história.
+#
+# Substitui os hooks próprios da era preator (.githooks/pre-commit e pre-push escritos à mão):
+# typecheck, test e knip saíram do commit e ficaram só no push.
+# ============================================================================
+versao = 1
+forja  = ">=5.2,<6"      # versões da forja que este projeto aceita; fora dela, o hook bloqueia
+
+[escopo]                        # nome → regex sobre os caminhos que mudaram
+# Código TS/JS/Vue e a base do monorepo (configs e lock na raiz).
+codigo = '^(apps|packages|scripts|infra)/|^\.agents/skills/negocio/casos/|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|knip\.json|tsconfig[^/]*\.json|eslint[^/]*\.mjs|vitest\.shared[^/]*\.ts|\.nvmrc|\.npmrc)$'
+# O que o lint-staged formata/linta (.lintstagedrc.json), fora o submódulo da forja.
+lint_staged = '^(?!forja/).*\.(ts|tsx|mjs|cjs|vue|css|json|md|yml|yaml)$'
+# Fontes que o eslint de cada pacote lê, sem os apagados.
+lint_arquivos = { regex = '^(apps|packages)/[^/]+/.*\.(ts|mts|js|mjs|vue)$', sem_removidos = true }
+# Fontes que alimentam o `vitest related` (mudança no shared pode quebrar teste da api).
+fontes = { regex = '^(apps|packages)/[^/]+/.*\.(ts|vue)$', sem_removidos = true }
+# Pacotes Node (tsc). O `nuxt typecheck` dos fronts é lento e fica no pre-push.
+fontes_node = '^(apps/api|packages/(shared|worker))/'
+# O lado de trás e o que ele consome: o que vai para as imagens da api e do worker.
+back = '^(apps/api|packages/(shared|worker))/|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|tsconfig\.base\.json)$'
+# Os dois fronts e o que eles consomem.
+fronts = '^apps/(web|admin)/|^packages/shared/|^(package\.json|pnpm-lock\.yaml)$'
+# O que decide se o ambiente sobe do zero: compose, env, migrations, subida da api e do worker.
+dev = '^(docker-compose\.yml|\.env\.example|scripts/(dev-do-zero\.sh|compose\.zero\.yml))$|^apps/api/(drizzle|src/(config|infra|server\.ts))|^packages/worker/src/(config|infra|index\.ts)|^(package\.json|pnpm-lock\.yaml)$'
+# Rotas da api e quem as chama: o contrato de caminhos.
+# O que vai para a produção: imagens, a stack e os workflows de deploy.
+producao = '(^|/)Dockerfile$|^\.dockerignore$|^docker-compose\.prod\.yml$|^apps/api/docker/|^\.github/workflows/(imagens|deploy)\.yml$|^scripts/release\.sh$'
+adrs = '^docs/adr/|^scripts/checar-adrs\.mjs$'
+contrato = '^apps/api/src/.*(routes|plugin)\.ts$|^apps/(web|admin)/(app|server)/|^scripts/contrato-rotas\.mjs$'
+# A fila de transcodificação: produtor (api), consumidor (worker) e o contrato no shared.
+fila = '^apps/api/src/modules/video/infra/transcode|^packages/worker/src/(infra|jobs)/|^packages/shared/src/(enums/video-queue|dtos/transcode)|^(apps/api|packages/worker)/vitest\.int\.config\.ts$'
+# O que muda o schema do banco ou como ele é migrado/semeado.
+migrations = '^apps/api/(drizzle|src/infra/database)/|^scripts/(upgrade-com-dado|guarda-migrations)\.sh$'
+# Do prettier neste repositório: ts/vue/css são do eslint (.prettierignore, .lintstagedrc.json).
+formatavel = { regex = '^(?!forja/|docs/especificacoes/_rascunho-preator/).*\.(json|md|ya?ml)$', sem_removidos = true }
+
+
+# ── pre-commit: o que está staged ─────────────────────────────────────────
+[[pre_commit.etapa]]
+id       = "segredos"
+trilha   = "guarda"
+embutida = "segredos"           # gitleaks --staged, com .gitleaks.toml; fail-closed
+dica     = "gitleaks git --staged"
+
+[[pre_commit.etapa]]
+id       = "marcadores"
+trilha   = "guarda"
+embutida = "marcadores"         # marcador de pendência em LINHA ADICIONADA
+dica     = "remova o marcador da linha adicionada"
+
+# eslint --fix e prettier --write nos staged (.lintstagedrc.json): corrige e estagia.
+[[pre_commit.etapa]]
+id      = "lint-staged"
+trilha  = "qualidade"
+quando  = "lint_staged"
+escreve = true
+comando = ["pnpm", "exec", "lint-staged"]
+fp      = ["apps", "packages", "scripts", ".lintstagedrc.json", "eslint.config.mjs", "eslint.shared.mjs", "eslint.shared.nuxt.mjs", "eslint.shared.rules.mjs", ".prettierrc", ".prettierignore"]
+dica    = "pnpm exec lint-staged"
+
+
+# ── pre-push: o range a enviar ────────────────────────────────────────────
+[pre_push]
+base           = "main"
+intermediarios = "historia/*"
+
+# A guarda do commit de novo, no range inteiro: `git commit --no-verify`, merge e rebase passam
+# por fora do pre-commit. Barata (segundos) e a mais grave — segredo que sai da máquina não volta.
+[[pre_push.etapa]]
+id       = "segredos"
+trilha   = "guarda"
+embutida = "segredos"           # gitleaks no range do push, com .gitleaks.toml; fail-closed
+dica     = "gitleaks git --log-opts=<range>"
+
+[[pre_push.etapa]]
+id       = "marcadores"
+trilha   = "guarda"
+embutida = "marcadores"         # marcador de pendência em linha adicionada no range
+dica     = "remova o marcador da linha adicionada"
+
+# Dependências do workspace antes de quem as lê. O postinstall de web e admin roda `nuxt
+# prepare`, então .nuxt/ (tsconfig e tipos gerados) nasce aqui também numa worktree nova.
+[[pre_push.etapa]]
+id      = "dependencias"
+trilha  = "preparo"
+preparo = true
+quando  = "codigo"
+comando = ["pnpm", "install", "--frozen-lockfile", "--prefer-offline"]
+fp      = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "apps/api/package.json", "apps/web/package.json", "apps/admin/package.json", "packages/shared/package.json", "packages/worker/package.json"]
+dica    = "pnpm install --frozen-lockfile"
+
+# Formatação só do RANGE: o legado (docs, .github) nunca passou pelo prettier, e gatear o
+# repositório inteiro travaria qualquer push. O que ENTRA no range precisa estar limpo.
+[[pre_push.etapa]]
+id      = "formatacao"
+trilha  = "qualidade"
+quando  = "formatavel"
+depende = ["dependencias"]
+comando = ["node", "scripts/por-pacote.mjs", "prettier-check", "{lista:formatavel}"]
+fp      = ["{arquivos:formatavel}", "scripts/por-pacote.mjs", ".prettierrc", ".prettierignore"]
+motivo  = { 1 = "arquivo do range fora do padrão do prettier", outro = "o prettier não conseguiu rodar — confira o ambiente" }
+dica    = "node scripts/por-pacote.mjs prettier-check <lista>"
+corrige = "pnpm exec prettier --write <arquivos>"
+
+[[pre_push.etapa]]
+id      = "lint"
+trilha  = "qualidade"
+quando  = "codigo"
+depende = ["dependencias"]
+comando = ["pnpm", "lint"]
+fp      = ["apps", "packages", "scripts", "package.json", "pnpm-lock.yaml", "turbo.json", "eslint.config.mjs", "eslint.shared.mjs", "eslint.shared.nuxt.mjs", "eslint.shared.rules.mjs", "tsconfig.base.json"]
+motivo  = { 1 = "erro ou aviso de lint" }
+dica    = "pnpm lint"
+
+# Arquivo, export e dependência sem consumidor.
+[[pre_push.etapa]]
+id      = "knip"
+trilha  = "qualidade"
+quando  = "codigo"
+depende = ["dependencias"]
+comando = ["pnpm", "knip"]
+fp      = ["apps", "packages", "scripts", "infra", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "knip.json", "vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
+motivo  = { 1 = "arquivo, export ou dependência sem consumidor" }
+dica    = "pnpm knip"
+
+# tsc --noEmit de todos os pacotes + nuxt typecheck dos dois fronts (turbo, com cache).
+[[pre_push.etapa]]
+id      = "typecheck"
+trilha  = "tipos"
+quando  = "codigo"
+depende = ["dependencias"]
+comando = ["pnpm", "typecheck"]
+fp      = ["apps", "packages", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.base.json"]
+dica    = "pnpm typecheck"
+
+# Build do lado de trás: `tsc -p tsconfig.build.json` em shared, api e worker — o que vai para
+# a imagem. Erro que só o tsconfig de build pega reprova aqui.
+[[pre_push.etapa]]
+id      = "build-back"
+trilha  = "build"
+quando  = "back"
+depende = ["dependencias"]
+comando = ["pnpm", "exec", "turbo", "run", "build", "--filter=@playplus/shared", "--filter=@playplus/api", "--filter=@playplus/worker"]
+fp      = ["apps/api", "packages", "package.json", "pnpm-lock.yaml", "turbo.json", "tsconfig.base.json"]
+dica    = "pnpm exec turbo run build --filter=@playplus/api --filter=@playplus/worker"
+
+# A suíte principal, com dublês de banco, Valkey e storage (rotas via app.inject): rápida, e é
+# onde mora quase todo teste. O que só um serviço real prova está em `testes-db` (Postgres via
+# PGlite) e `testes-integracao` (Valkey via testcontainers), abaixo.
+[[pre_push.etapa]]
+id               = "testes"
+trilha           = "testes"
+quando           = "codigo"
+depende          = ["dependencias"]
+comando          = ["pnpm", "test"]
+fp               = ["apps", "packages", ".agents/skills/negocio/casos", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.base.json", "vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
+minimo_de_testes = 1
+dica             = "pnpm test"
+
+# Postgres REAL, sem Docker: PGlite em processo com as migrations de produção. O mínimo que um
+# dublê não prova (constraint, ON CONFLICT, cascata, migration aplicando num banco vazio) — os
+# `*.db.test.ts`. Todo o resto fica nos testes com dublê de `testes`.
+[[pre_push.etapa]]
+id               = "testes-db"
+trilha           = "testes"
+quando           = "back"
+depende          = ["dependencias"]
+comando          = ["pnpm", "test:db"]
+fp               = ["apps/api", "packages/shared", "package.json", "pnpm-lock.yaml", "turbo.json", "vitest.shared.node.ts"]
+minimo_de_testes = 1
+dica             = "pnpm test:db"
+
+# A branch que sai da máquina segue `<tipo>/<slug>` (formato: § Fluxo de trabalho).
+[[pre_push.etapa]]
+id      = "nome-da-branch"
+trilha  = "guarda"
+comando = ["bash", "scripts/nome-da-branch.sh"]
+fp      = ["scripts/nome-da-branch.sh"]
+motivo  = { 1 = "branch fora de <tipo>/<slug>" }
+dica    = "bash scripts/nome-da-branch.sh"
+corrige = "git branch -m <tipo>/<slug>"
+
+# ADR com número único, nome ADR-NNN-slug.md, cabeçalho com Data e Status, e listado no índice.
+[[pre_push.etapa]]
+id      = "adrs"
+trilha  = "qualidade"
+quando  = "adrs"
+comando = ["node", "scripts/checar-adrs.mjs"]
+fp      = ["docs/adr", "scripts/checar-adrs.mjs"]
+motivo  = { 1 = "ADR repetido, fora do padrão ou fora do índice" }
+dica    = "node scripts/checar-adrs.mjs"
+
+# A stack de produção interpola (`docker compose config`): variável sem default nem `:?`, chave
+# errada ou YAML quebrado reprovam aqui, e não no Portainer. Valores fictícios — só a forma conta.
+[[pre_push.etapa]]
+id      = "compose-producao"
+trilha  = "qualidade"
+quando  = "producao"
+comando = ["bash", "scripts/checar-compose-prod.sh"]
+fp      = ["docker-compose.prod.yml", "scripts/checar-compose-prod.sh"]
+motivo  = { 1 = "docker-compose.prod.yml não interpola", 2 = "docker ausente" }
+dica    = "bash scripts/checar-compose-prod.sh"
+
+# Todo método + caminho que web e admin chamam existe na api (estático, sem subir nada).
+[[pre_push.etapa]]
+id      = "contrato-rotas"
+trilha  = "qualidade"
+quando  = "contrato"
+comando = ["node", "scripts/contrato-rotas.mjs"]
+fp      = ["apps/api/src", "apps/web/app", "apps/web/server", "apps/admin/app", "apps/admin/server", "scripts/contrato-rotas.mjs"]
+motivo  = { 1 = "front chama rota que a api não declara" }
+dica    = "node scripts/contrato-rotas.mjs"
+
+# O schema mudou e ninguém gerou a migration: produção não recebe a mudança.
+[[pre_push.etapa]]
+id      = "migrations-deriva"
+trilha  = "banco"
+quando  = "migrations"
+depende = ["dependencias"]
+comando = ["bash", "scripts/guarda-migrations.sh", "deriva"]
+fp      = ["apps/api/drizzle", "apps/api/src/infra/database", "scripts/guarda-migrations.sh", "pnpm-lock.yaml"]
+motivo  = { 1 = "schema mudou sem migration", 2 = "o drizzle-kit não conseguiu carregar o schema" }
+dica    = "bash scripts/guarda-migrations.sh deriva"
+corrige = "pnpm --filter @playplus/api db:generate"
+
+# Migration nova que apaga ou reescreve dado exige `-- fase-de-contracao: <motivo>`
+# (expandir → migrar o código → contrair, em releases separadas).
+[[pre_push.etapa]]
+id      = "migrations-contracao"
+trilha  = "banco"
+quando  = "migrations"
+comando = ["bash", "scripts/guarda-migrations.sh", "contracao"]
+fp      = ["apps/api/drizzle", "scripts/guarda-migrations.sh"]
+motivo  = { 1 = "migration destrutiva sem o marcador de fase de contração" }
+dica    = "bash scripts/guarda-migrations.sh contracao"
+
+# Valkey + BullMQ REAIS (testcontainers): a fila deduplica pelo jobId do shared (ADR-005) e o job
+# que a api publica é o que o worker consome. Só no modo completo: precisa de Docker.
+[[pre_push.etapa]]
+id               = "testes-integracao"
+trilha           = "banco"
+quando           = "fila"
+depende          = ["dependencias"]
+comando          = ["pnpm", "test:int"]
+fp               = ["apps/api/src/modules/video/infra", "packages/worker/src/infra", "packages/worker/src/jobs", "packages/shared/src", "apps/api/vitest.int.config.ts", "packages/worker/vitest.int.config.ts", "pnpm-lock.yaml"]
+somente_completo = true
+exclusiva        = "docker"
+minimo_de_testes = 1
+dica             = "pnpm test:int   (precisa de Docker)"
+
+# `nuxt build` de web e admin (SSR + cliente): minutos, então só quando um front ou o shared
+# mudou, e com trava entre worktrees.
+[[pre_push.etapa]]
+id        = "build-fronts"
+trilha    = "build"
+quando    = "fronts"
+depende   = ["dependencias"]
+exclusiva = true
+comando   = ["pnpm", "exec", "turbo", "run", "build", "--filter=@playplus/web", "--filter=@playplus/admin"]
+fp        = ["apps/web", "apps/admin", "packages/shared", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.base.json"]
+dica      = "pnpm exec turbo run build --filter=@playplus/web --filter=@playplus/admin"
+
+# Ambiente do zero: volumes vazios → migrations → seed → api /health 200 → worker conectado →
+# derruba tudo. Projeto compose próprio e portas livres: não colide com o dev no ar nem toca os
+# volumes dele. Só no modo completo: precisa de Docker, .env e FFmpeg.
+[[pre_push.etapa]]
+id               = "dev-do-zero"
+trilha           = "banco"
+quando           = "dev"
+comando          = ["bash", "scripts/dev-do-zero.sh"]
+fp               = ["docker-compose.yml", ".env.example", "scripts/dev-do-zero.sh", "scripts/compose.zero.yml", "apps/api", "packages/worker", "packages/shared", "package.json", "pnpm-lock.yaml"]
+somente_completo = true
+exclusiva        = "docker"
+motivo           = { 1 = "o ambiente não sobe do zero — veja qual passo falhou", 2 = "ambiente: sem Docker ou sem .env", outro = "o compose não subiu (imagem indisponível?) — veja a saída" }
+dica             = "bash scripts/dev-do-zero.sh   (precisa de Docker, .env e FFmpeg)"
+
+# Banco COM DADO do commit-base → migrations do HEAD → nenhuma tabela perde linhas. Postgres
+# descartável em contêiner próprio (o banco de dev nunca é tocado). Só no modo completo (gate
+# mestre / prova de comportamento): precisa de Docker e leva ~1–2 min.
+[[pre_push.etapa]]
+id               = "upgrade-com-dado"
+trilha           = "banco"
+quando           = "migrations"
+comando          = ["bash", "scripts/upgrade-com-dado.sh"]
+fp               = ["apps/api/drizzle", "apps/api/src/infra/database", "apps/api/package.json", "pnpm-lock.yaml", "scripts/upgrade-com-dado.sh"]
+somente_completo = true
+exclusiva        = "docker"
+motivo           = { 1 = "migration apagou tabela ou linhas do schema-base", 2 = "ambiente: sem Docker ou sem .env", outro = "o upgrade não conseguiu rodar — veja a saída" }
+dica             = "bash scripts/upgrade-com-dado.sh   (precisa de Docker e .env)"
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# gate — o portão de cada TAREFA do /forja, antes do merge na branch da história
+# ════════════════════════════════════════════════════════════════════════════
+# A prova LEVE: guarda do diff, lint dos arquivos tocados, tsc dos pacotes Node e os testes que
+# a tarefa alcança. A prova completa é do pre-push, no `git push` da história.
+
+[[gate.etapa]]
+id      = "dependencias"
+trilha  = "preparo"
+preparo = true
+quando  = "codigo"
+comando = ["pnpm", "install", "--frozen-lockfile", "--prefer-offline"]
+fp      = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "apps/api/package.json", "apps/web/package.json", "apps/admin/package.json", "packages/shared/package.json", "packages/worker/package.json"]
+dica    = "pnpm install --frozen-lockfile"
+
+[[gate.etapa]]
+id       = "segredos"
+trilha   = "guarda"
+embutida = "segredos"
+dica     = "gitleaks git --log-opts=<range>"
+
+[[gate.etapa]]
+id       = "marcadores"
+trilha   = "guarda"
+embutida = "marcadores"
+dica     = "remova o marcador da linha adicionada"
+
+# eslint só dos fontes que a tarefa mudou, no config do pacote dono de cada um.
+[[gate.etapa]]
+id      = "lint-arquivos"
+trilha  = "qualidade"
+quando  = "lint_arquivos"
+depende = ["dependencias"]
+comando = ["node", "scripts/por-pacote.mjs", "eslint", "{arquivos:lint_arquivos}"]
+fp      = ["{arquivos:lint_arquivos}", "scripts/por-pacote.mjs", "eslint.shared.mjs", "eslint.shared.nuxt.mjs", "eslint.shared.rules.mjs", "package.json", "pnpm-lock.yaml"]
+motivo  = { 1 = "erro ou aviso de lint" }
+dica    = "node scripts/por-pacote.mjs eslint <arquivos>"
+
+# tsc dos pacotes Node (turbo, com cache). O `nuxt typecheck` dos fronts fica no pre-push.
+[[gate.etapa]]
+id      = "typecheck-node"
+trilha  = "tipos"
+quando  = "fontes_node"
+depende = ["dependencias"]
+comando = ["pnpm", "exec", "turbo", "run", "typecheck", "--filter=@playplus/api", "--filter=@playplus/shared", "--filter=@playplus/worker"]
+fp      = ["apps/api", "packages", "package.json", "pnpm-lock.yaml", "turbo.json", "tsconfig.base.json"]
+dica    = "pnpm exec turbo run typecheck --filter=@playplus/api --filter=@playplus/worker"
+
+# Testes que importam (direta ou indiretamente) os arquivos que a tarefa mudou, em todo pacote.
+[[gate.etapa]]
+id      = "testes-relacionados"
+trilha  = "testes"
+quando  = "fontes"
+depende = ["dependencias"]
+comando = ["node", "scripts/por-pacote.mjs", "vitest-related", "{arquivos:fontes}"]
+fp      = ["apps", "packages", "scripts/por-pacote.mjs", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.base.json", "vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
+motivo  = { 1 = "teste vermelho nos arquivos relacionados" }
+dica    = "node scripts/por-pacote.mjs vitest-related <arquivos>"

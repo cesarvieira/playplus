@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ERROR_CODE } from '@playplus/shared';
+import { ERROR_CODES } from '@playplus/shared';
 
 import { parseApiError } from '~/utils/auth';
 import { getSessionExpiredMessage, resolveErrorMessage } from '~/utils/error-messages';
@@ -58,12 +58,12 @@ async function onSubmit() {
   } catch (error) {
     const apiError = parseApiError(error);
 
-    if (apiError?.code === ERROR_CODE.UNAUTHORIZED) {
+    if (apiError?.code === ERROR_CODES.UNAUTHORIZED) {
       formError.value = resolveErrorMessage(apiError.code, 'login');
       return;
     }
 
-    if (apiError?.code === ERROR_CODE.VALIDATION_ERROR) {
+    if (apiError?.code === ERROR_CODES.VALIDATION_ERROR) {
       formError.value = resolveErrorMessage(apiError.code, 'default', apiError.message);
       return;
     }

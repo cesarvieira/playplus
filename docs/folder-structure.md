@@ -71,7 +71,7 @@ playplus/
 │   └── adr/                        # Architecture Decision Records
 │
 ├── .env.example
-├── docker-compose.yml              # Dev — inclui MinIO
+├── docker-compose.yml              # Dev — inclui Garage (ADR-010)
 ├── docker-compose.prod.yml         # Prod — aponta para Cloudflare R2
 ├── pnpm-workspace.yaml
 └── turbo.json
@@ -159,7 +159,7 @@ Responsabilidades:
 
 | Arquivo                   | Ambiente        | Storage                      |
 | ------------------------- | --------------- | ---------------------------- |
-| `docker-compose.yml`      | Desenvolvimento | MinIO (local)                |
+| `docker-compose.yml`      | Desenvolvimento | Garage (local)               |
 | `docker-compose.prod.yml` | Produção        | Cloudflare R2 (via env vars) |
 
-A troca entre MinIO e R2 é feita exclusivamente por variáveis de ambiente (`STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`). Nenhuma linha de código muda entre os ambientes.
+A troca entre Garage e R2 é feita exclusivamente por variáveis de ambiente (`STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`). Nenhuma linha de código muda entre os ambientes.

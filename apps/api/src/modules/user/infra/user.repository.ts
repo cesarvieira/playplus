@@ -1,7 +1,6 @@
 import { eq } from 'drizzle-orm';
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type { Database } from '#infra/database/database';
 
-import type * as schema from '#infra/database/schema';
 import { users } from '#infra/database/schema/users';
 
 import { UserEntity } from '../domain/user.entity.ts';
@@ -19,9 +18,9 @@ function mapRowToEntity(row: UserRow): UserEntity {
 }
 
 export class UserRepository {
-  private readonly db: PostgresJsDatabase<typeof schema>;
+  private readonly db: Database;
 
-  constructor(db: PostgresJsDatabase<typeof schema>) {
+  constructor(db: Database) {
     this.db = db;
   }
 

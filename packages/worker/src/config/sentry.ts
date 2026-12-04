@@ -12,6 +12,8 @@ export function initSentry(): void {
   Sentry.init({
     dsn: env.SENTRY_DSN,
     environment: env.NODE_ENV,
+    release: env.SENTRY_RELEASE,
+    sendDefaultPii: false,
     tracesSampleRate: 0,
   });
 

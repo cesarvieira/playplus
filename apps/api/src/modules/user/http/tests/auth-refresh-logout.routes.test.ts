@@ -1,7 +1,7 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ERROR_CODE } from '@playplus/shared';
+import { ERROR_CODES } from '@playplus/shared';
 
 const refreshExecute = vi.hoisted(() => vi.fn());
 const logoutExecute = vi.hoisted(() => vi.fn());
@@ -112,7 +112,7 @@ describe('POST /v1/auth/refresh e /v1/auth/logout', () => {
     expect(response.statusCode).toBe(401);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.INVALID_TOKEN,
+        code: ERROR_CODES.INVALID_TOKEN,
         message: 'Refresh token inválido ou expirado',
       },
     });
@@ -132,7 +132,7 @@ describe('POST /v1/auth/refresh e /v1/auth/logout', () => {
     expect(response.statusCode).toBe(401);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.INVALID_TOKEN,
+        code: ERROR_CODES.INVALID_TOKEN,
         message: 'Refresh token inválido ou expirado',
       },
     });

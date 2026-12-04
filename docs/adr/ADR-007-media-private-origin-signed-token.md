@@ -22,7 +22,7 @@ Adotamos as duas primeiras camadas do modelo usado por grandes plataformas (Clou
 Nenhum objeto público é alcançável sem passar pelo gate.
 
 - **Prod (R2):** bucket **totalmente privado** — sem binding `r2.dev` nem custom domain ligado direto ao bucket. O único leitor é o Worker (`infra/media-gate`), que lê via binding R2. Este é o alvo real contra scanners.
-- **Dev (MinIO):** o bucket permanece `anonymous-download` **por necessidade técnica** — o gate de dev é o `forward_auth` do Caddy, e o Caddy não assina SigV4, então o proxy de leitura exige que o MinIO sirva sem assinatura. A proteção local é o gate no host `storage.` (toda requisição de leitura pública sem token → 403); o acesso direto à porta 9000 é conveniência de dev, não superfície de produção. Truly-private em dev exigiria o gate streamando pela API (assinando o GET) — descartado por decisão de manter o byte-stream fora da API.
+- **Dev (MinIO → Garage, emendado pela [ADR-010](./ADR-010-storage-dev-garage.md)):** hoje o storage de dev é o Garage, e a leitura sem assinatura vem do **website mode** (porta 3902, não publicada no host; a 3900 exige assinatura). O raciocínio abaixo vale igual. Texto original: o bucket permanece `anonymous-download` **por necessidade técnica** — o gate de dev é o `forward_auth` do Caddy, e o Caddy não assina SigV4, então o proxy de leitura exige que o MinIO sirva sem assinatura. A proteção local é o gate no host `storage.` (toda requisição de leitura pública sem token → 403); o acesso direto à porta 9000 é conveniência de dev, não superfície de produção. Truly-private em dev exigiria o gate streamando pela API (assinando o GET) — descartado por decisão de manter o byte-stream fora da API.
 
 ### Camada 1 — Token assinado, escopado por vídeo, validado na borda
 
@@ -35,7 +35,7 @@ Nenhum objeto público é alcançável sem passar pelo gate.
 ### Onde o gate roda
 
 - **Prod:** Cloudflare Worker na frente do R2 privado (binding R2) — valida o token e faz stream. Preserva cache de borda e egress grátis do R2.
-- **Dev:** o Caddy intercepta `storage.*` e consulta a API via `forward_auth` (`GET /v1/media/verify`), que valida o token e responde 204/403; no 204 o Caddy faz proxy do objeto no MinIO privado. Preflight CORS (`OPTIONS`) contorna o gate. Mesma lógica de validação do Worker.
+- **Dev:** o Caddy intercepta `storage.*` e consulta a API via `forward_auth` (`GET /v1/media/verify`), que valida o token e responde 204/403; no 204 o Caddy faz proxy do objeto no MinIO privado (hoje: no website mode do Garage, ADR-010). Preflight CORS (`OPTIONS`) contorna o gate. Mesma lógica de validação do Worker.
 
 ### Escopo de acesso (v0)
 

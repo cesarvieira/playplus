@@ -1,11 +1,64 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
+# Dependabot — o que ele abre, e com que agrupamento. A prova de cada PR é do .github/workflows/pr.yml
+# (pelo que o bump toca) e a régua de merge é a da skill de formato (§ Prova por tipo de PR do
+# Dependabot): patch/minor se mesclam com o CI verde; major vira história com spike e ADR.
+#
+# Agrupar é o ponto: sem grupo, cada pacote abria um PR por semana, e o histórico virava uma fila de
+# merges de bump. Os majors ficam de fora dos grupos de propósito — cada um merece o próprio PR.
 version: 2
 updates:
-  - package-ecosystem: "npm" # See documentation for possible values
-    directory: "/" # Location of package manifests
+  - package-ecosystem: npm
+    directory: /
     schedule:
-      interval: "weekly"
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: build
+      prefix-development: build
+      include: scope
+    groups:
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+      dependencias:
+        dependency-type: production
+        update-types: [minor, patch]
+
+  # As imagens de base dos Dockerfiles (node:24-alpine).
+  - package-ecosystem: docker
+    directories:
+      - /apps/api
+      - /apps/web
+      - /apps/admin
+      - /packages/worker
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+    groups:
+      imagens-base:
+        patterns: ['*']
+
+  # Postgres, Valkey e Garage dos composes de dev e de produção.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+    groups:
+      servicos:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']

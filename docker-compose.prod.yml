@@ -1,0 +1,206 @@
+# =============================================================================
+# docker-compose.prod.yml — a stack de PRODUÇÃO do Play+, completa (não é overlay). É a stack do
+# Portainer (EE, Docker standalone, deploy por Git + webhook — ADR-011):
+#
+#   Postgres 16 + Valkey + migrate (one-shot: dump + migrations) + api + worker + web + admin
+#
+# Storage é o Cloudflare R2 (STORAGE_*) e a mídia sai pelo Worker de borda (infra/media-gate,
+# ADR-007): nenhum dos dois está aqui. O dev é o docker-compose.yml.
+#
+# Traefik (já no ar no servidor): rede externa `proxy`, entrypoint `websecure`, certresolver
+# `letsencrypt`. Três hosts, como no dev: WEB_HOST → web, ADMIN_HOST → admin, API_HOST_PUBLICO →
+# api (WebSocket incluso).
+#
+# ⛔ EM PRODUÇÃO NÃO SE BUILDA: sem `build:`, imagem ausente é erro de deploy, nunca um build
+# improvisado no servidor. IMAGEM_TAG é a versão (vAAAA.MM.N), passada pelo webhook do deploy.
+# As variáveis ${VAR:?} moram na stack do Portainer, nunca no repositório (playbook DEPLOY.md).
+# Os limites de memória dividem o servidor com o Sentry self-hosted: não remova.
+# =============================================================================
+name: playplus
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: playplus
+      POSTGRES_PASSWORD: ${BANCO_SENHA:?defina BANCO_SENHA (openssl rand -hex 24)}
+      POSTGRES_DB: playplus
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U playplus -d playplus']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    command: ['valkey-server', '--appendonly', 'yes']
+    volumes:
+      - valkey:/data
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # One-shot, a cada deploy: dump do banco em `backups` (se houver dado) e as migrations. Mesma
+  # imagem da api, alvo `migrate`. Falhou → api e worker não sobem e a versão anterior segue no ar.
+  migrate:
+    image: ghcr.io/cesarvieira/playplus-migrate:${IMAGEM_TAG:?defina IMAGEM_TAG (vAAAA.MM.N)}
+    restart: 'no'
+    mem_limit: 256m
+    environment:
+      DATABASE_URL: postgresql://playplus:${BANCO_SENHA}@postgres:5432/playplus
+      APP_VERSION: ${IMAGEM_TAG}
+      BACKUPS_MANTER: ${BACKUPS_MANTER:-10}
+    volumes:
+      - backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: ghcr.io/cesarvieira/playplus-api:${IMAGEM_TAG:?defina IMAGEM_TAG (vAAAA.MM.N)}
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      NODE_ENV: production
+      APP_VERSION: ${IMAGEM_TAG}
+      SENTRY_RELEASE: ${IMAGEM_TAG}
+      SENTRY_DSN: ${SENTRY_DSN_API:-}
+      DATABASE_URL: postgresql://playplus:${BANCO_SENHA}@postgres:5432/playplus
+      VALKEY_URL: redis://valkey:6379
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:?defina STORAGE_ENDPOINT (endpoint S3 do R2)}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:?defina STORAGE_BUCKET}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?defina STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?defina STORAGE_SECRET_KEY}
+      STORAGE_REGION: ${STORAGE_REGION:-auto}
+      CDN_BASE_URL: ${CDN_BASE_URL:?defina CDN_BASE_URL (o host do Worker de mídia, ADR-007)}
+      MEDIA_TOKEN_SECRET: ${MEDIA_TOKEN_SECRET:?defina MEDIA_TOKEN_SECRET (o MESMO do Worker de mídia)}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-604800}
+      M2M_SERVICE_TOKEN: ${M2M_SERVICE_TOKEN:?defina M2M_SERVICE_TOKEN}
+      DELEGATION_JWT_SECRET: ${DELEGATION_JWT_SECRET:?defina DELEGATION_JWT_SECRET}
+      ADMIN_SEED_EMAIL: ${ADMIN_SEED_EMAIL:?defina ADMIN_SEED_EMAIL}
+      ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:?defina ADMIN_SEED_PASSWORD}
+      API_HOST: 0.0.0.0
+      API_PORT: 3000
+      COOKIE_SECURE: 'true'
+      COOKIE_SAME_SITE: none
+      COOKIE_DOMAIN: ${API_HOST_PUBLICO:?defina API_HOST_PUBLICO}
+      CORS_ADMIN_ORIGIN: https://${ADMIN_HOST:?defina ADMIN_HOST}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - default
+      - proxy
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=proxy'
+      - 'traefik.http.routers.playplus-api.rule=Host(`${API_HOST_PUBLICO}`)'
+      - 'traefik.http.routers.playplus-api.entrypoints=websecure'
+      - 'traefik.http.routers.playplus-api.tls=true'
+      - 'traefik.http.routers.playplus-api.tls.certresolver=letsencrypt'
+      - 'traefik.http.services.playplus-api.loadbalancer.server.port=3000'
+
+  # Worker de transcodificação: imagem própria (com FFmpeg), sem porta e sem Traefik. Concurrency 1
+  # (um vídeo por vez) e memória limitada: o FFmpeg divide a máquina com todo o resto.
+  worker:
+    image: ghcr.io/cesarvieira/playplus-worker:${IMAGEM_TAG:?defina IMAGEM_TAG (vAAAA.MM.N)}
+    restart: unless-stopped
+    mem_limit: 1536m
+    # O job em curso termina (ou volta à fila) antes do SIGKILL.
+    stop_grace_period: 60s
+    environment:
+      NODE_ENV: production
+      SENTRY_RELEASE: ${IMAGEM_TAG}
+      SENTRY_DSN: ${SENTRY_DSN_WORKER:-}
+      DATABASE_URL: postgresql://playplus:${BANCO_SENHA}@postgres:5432/playplus
+      VALKEY_URL: redis://valkey:6379
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT}
+      STORAGE_BUCKET: ${STORAGE_BUCKET}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
+      STORAGE_REGION: ${STORAGE_REGION:-auto}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # Nuxt em SSR. O navegador fala com a api pelo host público; o SSR, pela rede do compose.
+  web:
+    image: ghcr.io/cesarvieira/playplus-web:${IMAGEM_TAG:?defina IMAGEM_TAG (vAAAA.MM.N)}
+    restart: unless-stopped
+    mem_limit: 384m
+    environment: &ambiente-front
+      NODE_ENV: production
+      NUXT_API_INTERNAL_BASE_URL: http://api:3000/v1
+      NUXT_PUBLIC_API_URL: https://${API_HOST_PUBLICO}/v1
+      NUXT_PUBLIC_WS_URL: wss://${API_HOST_PUBLICO}/v1/ws
+      NUXT_PUBLIC_WEB_URL: https://${WEB_HOST:?defina WEB_HOST}
+      NUXT_PUBLIC_SENTRY_DSN: ${SENTRY_DSN_FRONT:-}
+      NUXT_PUBLIC_SENTRY_RELEASE: ${IMAGEM_TAG}
+      COOKIE_SECURE: 'true'
+      JWT_SECRET: ${JWT_SECRET}
+      M2M_SERVICE_TOKEN: ${M2M_SERVICE_TOKEN}
+      DELEGATION_JWT_SECRET: ${DELEGATION_JWT_SECRET}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - default
+      - proxy
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=proxy'
+      - 'traefik.http.routers.playplus-web.rule=Host(`${WEB_HOST}`)'
+      - 'traefik.http.routers.playplus-web.entrypoints=websecure'
+      - 'traefik.http.routers.playplus-web.tls=true'
+      - 'traefik.http.routers.playplus-web.tls.certresolver=letsencrypt'
+      - 'traefik.http.services.playplus-web.loadbalancer.server.port=3001'
+
+  admin:
+    image: ghcr.io/cesarvieira/playplus-admin:${IMAGEM_TAG:?defina IMAGEM_TAG (vAAAA.MM.N)}
+    restart: unless-stopped
+    mem_limit: 384m
+    environment: *ambiente-front
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - default
+      - proxy
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=proxy'
+      - 'traefik.http.routers.playplus-admin.rule=Host(`${ADMIN_HOST}`)'
+      - 'traefik.http.routers.playplus-admin.entrypoints=websecure'
+      - 'traefik.http.routers.playplus-admin.tls=true'
+      - 'traefik.http.routers.playplus-admin.tls.certresolver=letsencrypt'
+      - 'traefik.http.services.playplus-admin.loadbalancer.server.port=3002'
+
+volumes:
+  dados:
+  valkey:
+  # Dumps do migrate (os BACKUPS_MANTER mais novos). Fora do servidor? Playbook RESTAURAR-BACKUP.md.
+  backups:
+
+networks:
+  # Externa: criada e gerida pelo Traefik que já está no ar no servidor.
+  proxy:
+    name: proxy
+    external: true

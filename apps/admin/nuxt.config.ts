@@ -16,6 +16,7 @@ const publicWsUrl = resolveVideoStatusWsUrl(
 
 export default defineNuxtConfig({
   modules: [
+    '@sentry/nuxt/module',
     '@nuxt/eslint',
     '@pinia/nuxt',
     '@nuxtjs/tailwindcss',
@@ -41,6 +42,11 @@ export default defineNuxtConfig({
     jwtSecret: process.env.JWT_SECRET ?? '',
     delegationJwtTtlSeconds: Number(process.env.DELEGATION_JWT_TTL_SECONDS ?? 60),
     public: {
+      sentry: {
+        dsn: process.env.NUXT_PUBLIC_SENTRY_DSN ?? '',
+        release: process.env.NUXT_PUBLIC_SENTRY_RELEASE ?? '',
+        environment: process.env.NODE_ENV ?? 'development',
+      },
       apiUrl: publicApiUrl,
       wsUrl: publicWsUrl,
       webUrl: resolveViewerPublicUrl(),
@@ -56,6 +62,19 @@ export default defineNuxtConfig({
     headers: securityHeaders,
   },
   srcDir: 'app',
+  // Sourcemaps só saem da máquina no build da imagem, quando há SENTRY_AUTH_TOKEN: o módulo os
+  // envia e os apaga do .output (hidden — o navegador não os baixa).
+  sentry: {
+    // Self-hosted (no mesmo servidor do Portainer), não o sentry.io.
+    sentryUrl: process.env.SENTRY_URL,
+    org: process.env.SENTRY_ORG,
+    project: process.env.SENTRY_PROJECT_ADMIN,
+    authToken: process.env.SENTRY_AUTH_TOKEN,
+    telemetry: false,
+    sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+    release: { create: Boolean(process.env.SENTRY_AUTH_TOKEN) },
+  },
+  sourcemap: { client: process.env.SENTRY_AUTH_TOKEN ? 'hidden' : false },
   alias: {
     '@playplus/shared': sharedEntry,
   },

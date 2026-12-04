@@ -1,13 +1,13 @@
 import rateLimit from '@fastify/rate-limit';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ERROR_CODE, RateLimitedError } from '@playplus/shared';
+import { ERROR_CODES, RateLimitedError } from '@playplus/shared';
 
 /**
  * Regressão: por padrão, o @fastify/rate-limit dá `throw` num Error puro
  * (sem `.code`, só `.statusCode = 429`) quando o limite estoura. O
  * errorHandlerPlugin deste projeto só reconhece erros com `.code` presente
- * em ERROR_CODE — qualquer outro erro cai no branch de 500 "Erro interno do
+ * em ERROR_CODES — qualquer outro erro cai no branch de 500 "Erro interno do
  * servidor" (ver resolveErrorResponse em error-handler.ts).
  *
  * Sem o `errorResponseBuilder` configurado em server.ts (retornando um
@@ -55,7 +55,7 @@ describe('rate limit + errorHandlerPlugin — resposta de erro', () => {
     expect(second.statusCode).toBe(429);
     expect(second.json()).toEqual({
       error: {
-        code: ERROR_CODE.RATE_LIMITED,
+        code: ERROR_CODES.RATE_LIMITED,
         message: expect.any(String),
       },
     });

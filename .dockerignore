@@ -1,0 +1,22 @@
+# Contexto de build das imagens = raiz do monorepo. Fora daqui o que não entra em imagem nenhuma:
+# dependências e saídas locais (o build as refaz), segredos, a fábrica e o que é só do dev.
+**/node_modules
+**/dist
+**/.output
+**/.nuxt
+**/coverage
+**/.turbo
+.git
+.tmp
+.env
+.env.*
+!.env.example
+certs
+forja
+docs
+infra
+.agents
+.claude
+.cursor
+.github
+*.md

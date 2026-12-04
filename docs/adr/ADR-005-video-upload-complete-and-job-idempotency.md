@@ -28,11 +28,11 @@ Aceitável no v0: catálogo pessoal com dezenas de vídeos, poucos `pending` sim
 
 ### Idempotência BullMQ
 
-| Regra | Valor |
-|-------|-------|
-| Job name | `video.transcode` |
-| Job ID | `transcode:{videoId}` |
-| Concurrency worker | `1` (v0) |
+| Regra              | Valor                 |
+| ------------------ | --------------------- |
+| Job name           | `video.transcode`     |
+| Job ID             | `transcode:{videoId}` |
+| Concurrency worker | `1` (v0)              |
 
 Se job com mesmo ID já existe em estado `waiting`/`active`/`delayed` → API retorna `409 JOB_ALREADY_QUEUED`.
 

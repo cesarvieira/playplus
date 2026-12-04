@@ -31,11 +31,11 @@ ou `{ "type": "video.error", "payload": { ... } }`
 
 **Responsabilidades:**
 
-| Processo | Ação |
-|----------|------|
-| Worker | Atualiza `videos.status` no PostgreSQL; publica evento no pub/sub |
-| API (WS handler) | Subscribe canal; broadcast para conexões autenticadas admin |
-| API (REST) | Fonte de verdade persistida — WS é notificação, não storage |
+| Processo         | Ação                                                              |
+| ---------------- | ----------------------------------------------------------------- |
+| Worker           | Atualiza `videos.status` no PostgreSQL; publica evento no pub/sub |
+| API (WS handler) | Subscribe canal; broadcast para conexões autenticadas admin       |
+| API (REST)       | Fonte de verdade persistida — WS é notificação, não storage       |
 
 Progresso FFmpeg: worker emite a cada ≤ 5 s durante `processing`.
 

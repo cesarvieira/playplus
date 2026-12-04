@@ -5,13 +5,19 @@
       "vitest": {
         "config": ["vitest.shared.node.ts", "vitest.shared.nuxt.ts"]
       },
-      "ignore": ["infra/media-gate/**", "preator/**"]
+      "ignore": ["infra/media-gate/**", "forja/**"],
+      "entry": ["scripts/por-pacote.mjs", "scripts/contrato-rotas.mjs", "scripts/checar-adrs.mjs"]
     },
     "apps/api": {
-      "entry": ["src/index.ts"],
+      "entry": [
+        "src/index.ts",
+        "src/server.ts",
+        "src/infra/database/migrate.ts",
+        "src/infra/database/seed/run.ts"
+      ],
       "project": ["src/**/*.ts"],
       "vitest": {
-        "config": ["vitest.config.ts"]
+        "config": ["vitest.config.ts", "vitest.db.config.ts", "vitest.int.config.ts"]
       }
     },
     "apps/admin": {
@@ -41,6 +47,12 @@
     },
     "packages/*": {
       "project": ["src/**/*.ts"]
+    },
+    "packages/worker": {
+      "project": ["src/**/*.ts"],
+      "vitest": {
+        "config": ["vitest.config.ts", "vitest.int.config.ts"]
+      }
     }
   },
   "ignoreDependencies": ["eslint-flat-config-utils", "lint-staged", "pino-pretty"]

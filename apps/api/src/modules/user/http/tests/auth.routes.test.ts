@@ -1,7 +1,7 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ERROR_CODE } from '@playplus/shared';
+import { ERROR_CODES } from '@playplus/shared';
 
 import { InvalidCredentialsError } from '#modules/user/domain/invalid-credentials.error';
 
@@ -80,7 +80,7 @@ describe('POST /v1/auth/login', () => {
     expect(response.statusCode).toBe(422);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.VALIDATION_ERROR,
+        code: ERROR_CODES.VALIDATION_ERROR,
         message: expect.any(String),
       },
     });
@@ -102,7 +102,7 @@ describe('POST /v1/auth/login', () => {
     expect(response.statusCode).toBe(401);
     expect(response.json()).toEqual({
       error: {
-        code: ERROR_CODE.UNAUTHORIZED,
+        code: ERROR_CODES.UNAUTHORIZED,
         message: 'Credenciais inválidas',
       },
     });

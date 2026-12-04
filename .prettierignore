@@ -4,4 +4,6 @@ pnpm-lock.yaml
 .turbo
 coverage
 **/*.{ts,tsx,mjs,cjs,vue,css,scss,html}
-preator
+forja
+.tmp
+docs/especificacoes/_rascunho-preator

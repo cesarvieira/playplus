@@ -1,0 +1,164 @@
+# PR — o que o pre-push da forja NÃO cobre (modelo da oficina e do controlepostal).
+#
+# O portão é o pre-push (forja-hooks.toml): lint, tipos, testes, banco real, contrato, guardas de
+# migration e build já rodaram na máquina de quem empurrou, com carimbo. Aqui fica só:
+#   · todo PR: segredos no HISTÓRICO inteiro da branch (o pre-commit vê um commit por vez, e
+#     `--no-verify` passa por fora);
+#   · PRs do Dependabot, que nenhum hook validou (o push é do bot): a prova pelo que o bump toca —
+#       código ou lock         → as etapas do pre-push que cabem num runner (sem Docker de teste)
+#       Dockerfile / workflow   → build das imagens, sem publicar
+#       workflows              → actionlint
+#       compose de produção    → a checagem do compose
+#
+# Só `pull_request`: push na main já veio por PR. Sem o submódulo forja/: só o projeto roda aqui.
+name: PR
+
+on:
+  pull_request:
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+  ACTIONLINT_VERSION: 1.7.12
+  TURBO_TELEMETRY_DISABLED: 1
+  DO_NOT_TRACK: 1
+
+jobs:
+  segredos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Instala o gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      # O mesmo .gitleaks.toml do hook: um arquivo só para as duas pontas.
+      - name: Segredos no histórico da branch
+        run: gitleaks git --no-banner --redact --verbose --config .gitleaks.toml
+
+  # Só para o Dependabot: decide pelos arquivos do PR o que precisa de prova. Bump de action do
+  # deploy não roda testes; bump do lock não builda imagem à toa.
+  afetados-dependabot:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      codigo: ${{ steps.filtro.outputs.codigo }}
+      imagens: ${{ steps.filtro.outputs.imagens }}
+      workflows: ${{ steps.filtro.outputs.workflows }}
+      compose: ${{ steps.filtro.outputs.compose }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # `codigo` é o escopo de mesmo nome do forja-hooks.toml, mais este arquivo.
+      - name: Filtra os arquivos tocados
+        id: filtro
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          tocados=$(git diff --name-only "$BASE...$HEAD")
+          printf 'Arquivos tocados:\n%s\n' "$tocados"
+          marca() {
+            if printf '%s\n' "$tocados" | grep -qE "$2"; then echo "$1=true"; else echo "$1=false"; fi | tee -a "$GITHUB_OUTPUT"
+          }
+          marca codigo '^(apps|packages|scripts)/|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|knip\.json|tsconfig[^/]*\.json|eslint[^/]*\.mjs|vitest\.shared[^/]*\.ts|\.nvmrc|\.npmrc)$|^\.github/workflows/pr\.yml$'
+          marca imagens '(^|/)Dockerfile$|^\.dockerignore$|^apps/api/docker/|^\.github/workflows/(imagens|deploy|pr)\.yml$'
+          marca workflows '^\.github/workflows/'
+          marca compose '^docker-compose[^/]*\.yml$'
+
+  # O que o pre-push roda, já que ninguém rodou o pre-push. Fica de fora só o que precisa do Docker
+  # do runner subindo serviços (testes-integracao, dev-do-zero, upgrade-com-dado): a régua do
+  # /revisar exige a prova completa à mão para BullMQ, ioredis, aws-sdk, Fastify e Nuxt.
+  portoes-dependabot:
+    needs: afetados-dependabot
+    if: needs.afetados-dependabot.outputs.codigo == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm knip
+      - run: pnpm test
+      - name: Postgres real (PGlite)
+        run: pnpm test:db
+      - name: Contrato de rotas (front × api)
+        run: node scripts/contrato-rotas.mjs
+      - name: Schema e migrations em dia
+        run: bash scripts/guarda-migrations.sh deriva
+      - run: pnpm build
+
+  imagens-dependabot:
+    needs: afetados-dependabot
+    if: needs.afetados-dependabot.outputs.imagens == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { dockerfile: apps/api/Dockerfile, alvo: runtime }
+          - { dockerfile: apps/api/Dockerfile, alvo: migrate }
+          - { dockerfile: packages/worker/Dockerfile, alvo: runtime }
+          - { dockerfile: apps/web/Dockerfile, alvo: runtime }
+          - { dockerfile: apps/admin/Dockerfile, alvo: runtime }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v4
+      # Só builda (prova Dockerfile e base): sem login, sem push, sem as URLs de produção.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.alvo }}
+          push: false
+          cache-from: type=gha,scope=pr-${{ matrix.dockerfile }}-${{ matrix.alvo }}
+
+  workflows-dependabot:
+    needs: afetados-dependabot
+    if: needs.afetados-dependabot.outputs.workflows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instala o actionlint
+        run: |
+          curl -sSfL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" | tar -xz -C "$RUNNER_TEMP" actionlint
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      # O runner tem shellcheck: os `run:` também são conferidos.
+      - run: actionlint -color
+
+  compose-dependabot:
+    needs: afetados-dependabot
+    if: needs.afetados-dependabot.outputs.compose == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: O compose de produção interpola
+        run: bash scripts/checar-compose-prod.sh
+      # Bump de imagem de base (postgres, valkey): a tag nova existe de verdade.
+      - name: As imagens de terceiros do compose existem
+        run: |
+          for imagem in $(grep -oE '^\s+image: [a-z0-9./-]+:[A-Za-z0-9._-]+$' docker-compose.prod.yml docker-compose.yml | awk '{print $NF}' | sort -u); do
+            echo "== $imagem"; docker manifest inspect "$imagem" >/dev/null
+          done

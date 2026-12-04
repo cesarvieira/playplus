@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
-  ERROR_CODE,
+  ERROR_CODES,
   ForbiddenError,
   UnauthorizedError,
   UserNotFoundError,
@@ -18,7 +18,7 @@ describe('resolveErrorResponse', () => {
       statusCode: 401,
       body: {
         error: {
-          code: ERROR_CODE.UNAUTHORIZED,
+          code: ERROR_CODES.UNAUTHORIZED,
           message: 'Não autorizado',
         },
       },
@@ -32,7 +32,7 @@ describe('resolveErrorResponse', () => {
       statusCode: 403,
       body: {
         error: {
-          code: ERROR_CODE.FORBIDDEN,
+          code: ERROR_CODES.FORBIDDEN,
           message: 'Sem permissão',
         },
       },
@@ -46,7 +46,7 @@ describe('resolveErrorResponse', () => {
       statusCode: 422,
       body: {
         error: {
-          code: ERROR_CODE.VALIDATION_ERROR,
+          code: ERROR_CODES.VALIDATION_ERROR,
           message: 'Campo inválido',
         },
       },
@@ -60,7 +60,7 @@ describe('resolveErrorResponse', () => {
       statusCode: 404,
       body: {
         error: {
-          code: ERROR_CODE.USER_NOT_FOUND,
+          code: ERROR_CODES.USER_NOT_FOUND,
           message: 'Usuário não encontrado',
         },
       },
@@ -74,7 +74,7 @@ describe('resolveErrorResponse', () => {
       statusCode: 404,
       body: {
         error: {
-          code: ERROR_CODE.VIDEO_NOT_FOUND,
+          code: ERROR_CODES.VIDEO_NOT_FOUND,
           message: 'Vídeo não encontrado',
         },
       },
@@ -113,7 +113,7 @@ describe('resolveErrorResponse', () => {
     const result = resolveErrorResponse('falha inesperada');
 
     expect(result.statusCode).toBe(500);
-    expect(result.body.error.code).toBe(ERROR_CODE.INTERNAL_ERROR);
+    expect(result.body.error.code).toBe(ERROR_CODES.INTERNAL_ERROR);
   });
 
   it('mapeia erro de validação Fastify para 422 VALIDATION_ERROR', () => {
@@ -135,7 +135,7 @@ describe('resolveErrorResponse', () => {
       statusCode: 422,
       body: {
         error: {
-          code: ERROR_CODE.VALIDATION_ERROR,
+          code: ERROR_CODES.VALIDATION_ERROR,
           message: 'must have required property email',
         },
       },
@@ -149,7 +149,7 @@ describe('resolveErrorResponse', () => {
       statusCode: 500,
       body: {
         error: {
-          code: ERROR_CODE.INTERNAL_ERROR,
+          code: ERROR_CODES.INTERNAL_ERROR,
           message: 'Erro interno do servidor',
         },
       },
@@ -167,7 +167,7 @@ describe('resolveErrorResponse', () => {
       statusCode: 500,
       body: {
         error: {
-          code: ERROR_CODE.INTERNAL_ERROR,
+          code: ERROR_CODES.INTERNAL_ERROR,
           message: 'Erro interno do servidor',
         },
       },
@@ -176,7 +176,7 @@ describe('resolveErrorResponse', () => {
 
   it('mapeia ErrorCode futuro por duck-typing sem classe dedicada', () => {
     class VideoNotReadyError extends Error {
-      readonly code = ERROR_CODE.VIDEO_NOT_READY;
+      readonly code = ERROR_CODES.VIDEO_NOT_READY;
 
       constructor() {
         super('Vídeo ainda em processamento');
@@ -190,7 +190,7 @@ describe('resolveErrorResponse', () => {
       statusCode: 409,
       body: {
         error: {
-          code: ERROR_CODE.VIDEO_NOT_READY,
+          code: ERROR_CODES.VIDEO_NOT_READY,
           message: 'Vídeo ainda em processamento',
         },
       },
@@ -227,7 +227,7 @@ describe('errorHandlerPlugin', () => {
     expect(reply.status).toHaveBeenCalledWith(500);
     expect(reply.send).toHaveBeenCalledWith({
       error: {
-        code: ERROR_CODE.INTERNAL_ERROR,
+        code: ERROR_CODES.INTERNAL_ERROR,
         message: 'Erro interno do servidor',
       },
     });

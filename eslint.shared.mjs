@@ -31,7 +31,7 @@ export default defineConfig(
       parser: tseslint.parser,
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['vitest.config.ts', 'drizzle.config.ts'],
+          allowDefaultProject: ['vitest.config.ts', 'vitest.*.config.ts', 'drizzle.config.ts'],
           defaultProject: 'tsconfig.json',
         },
       },

@@ -1,4 +1,4 @@
-export const ERROR_CODE = {
+export const ERROR_CODES = {
   UNAUTHORIZED: 'UNAUTHORIZED',
   INVALID_TOKEN: 'INVALID_TOKEN',
   FORBIDDEN: 'FORBIDDEN',
@@ -12,4 +12,4 @@ export const ERROR_CODE = {
   RATE_LIMITED: 'RATE_LIMITED',
 } as const;
 
-export type ErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE];
+export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
