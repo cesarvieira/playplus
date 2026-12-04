@@ -140,14 +140,16 @@ Todo achado tem severidade, e a severidade tem **fonte**:
 
 ### Prova por tipo de PR do Dependabot
 
-O Dependabot não passa pelo pre-push: a prova é do revisor, pelo tipo de bump.
+O Dependabot não passa pelo pre-push: o `pr.yml` roda a prova pelo que o bump toca (código →
+lint, tipos, testes, `test:db`, knip, contrato, deriva de migration, build; Dockerfile → build das
+imagens; workflow → actionlint; compose → config e imagens). O revisor completa:
 
-| Bump                                         | Prova exigida antes do merge                                  |
-| -------------------------------------------- | ------------------------------------------------------------- |
-| patch/minor de dev-dependency                | CI verde                                                      |
-| patch/minor de runtime                       | CI verde + `pnpm test:db` se for drizzle/postgres/pglite      |
-| BullMQ, ioredis, `@aws-sdk/*`, Fastify, Nuxt | CI verde + prova completa da forja (`prova-comportamento.sh`) |
-| major de qualquer coisa                      | não mescla pelo PR: vira história com spike e ADR             |
+| Bump                                         | Prova exigida antes do merge                                        |
+| -------------------------------------------- | ------------------------------------------------------------------- |
+| patch/minor de npm, actions, imagem de base  | CI verde                                                            |
+| BullMQ, ioredis, `@aws-sdk/*`, Fastify, Nuxt | CI verde + prova completa da forja (`prova-comportamento.sh`)       |
+| Postgres ou Valkey (compose)                 | CI verde + `scripts/dev-do-zero.sh` e `scripts/upgrade-com-dado.sh` |
+| major de qualquer coisa                      | não mescla pelo PR: vira história com spike e ADR                   |
 
 ## DoR — pronto para começar
 

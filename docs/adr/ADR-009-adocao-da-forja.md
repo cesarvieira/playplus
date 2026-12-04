@@ -51,7 +51,10 @@ Não há guia de migração do preator — é uma adoção nova.
 - O commit fica mais rápido; um erro de tipo ou teste vermelho só aparece no `git push`.
 - `.prova-pre-push.json`, `.prova-comportamento.json` e `.revisao-de-diff.json` são carimbos locais,
   no `.gitignore`.
-- O CI (`.github/workflows/ci.yml`) continua sem o submódulo: roda lint, typecheck, test e knip.
+- O CI segue o modelo da oficina (`.github/workflows/pr.yml`, sem o submódulo): o portão é o
+  pre-push; o PR varre segredos no histórico da branch e, só nos PRs do Dependabot (que nenhum hook
+  validou), roda a prova pelo que o bump toca — código, imagens, workflows ou compose. O antigo
+  `ci.yml`, que repetia lint, typecheck, test e knip em todo PR, saiu.
 - As 16 histórias convertidas no preator são as issues #136–#151 (textos atualizados para os
   caminhos da forja); o rascunho da conversão fica em `docs/especificacoes/_rascunho-preator/`.
 - O upgrade com dado, que o perfil do preator declarava em `UPGRADE_*`, virou a etapa
